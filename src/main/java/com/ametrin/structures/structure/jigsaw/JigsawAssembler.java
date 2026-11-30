@@ -1,8 +1,8 @@
 package com.ametrin.structures.structure.jigsaw;
 
 import com.ametrin.structures.structure.filter.PlacementFilter;
-import com.ametrin.structures.structure.modular.ModularStructurePiece;
 import com.ametrin.structures.structure.modular.PieceSource;
+import com.ametrin.structures.structure.modular.PieceSources;
 import com.ametrin.structures.util.ASLog;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -82,13 +82,6 @@ final class JigsawAssembler {
         this.aliases = aliases;
         this.context = context;
         this.maxBacktracks = maxBacktracks;
-    }
-
-    /// A piece for `element` with the structure's settings, see [StructureElements].
-    static PoolElementStructurePiece createPiece(PieceSource.Context context, StructurePoolElement element, BlockPos position, int groundLevelDelta, Rotation rotation, BoundingBox box) {
-        var inner = element instanceof ConditionalPoolElement counted ? counted.element() : element;
-        var placed = StructureElements.withStructureSettings(inner, context.processors(), context.foundation());
-        return new ModularStructurePiece(context.generation().structureTemplateManager(), placed, position, groundLevelDelta, rotation, box, context.liquidSettings(), context.terrainAdaptation());
     }
 
     /// The space pieces can take: the box `maxDistance` around the center, within the world's height and `padding`, without the start piece.
@@ -661,7 +654,7 @@ final class JigsawAssembler {
             int sourceDelta = source.piece.getGroundLevelDelta();
             // Ground levels go from the bottom of the box, which is below the position for a row of copies going down.
             int targetDelta = targetRigid ? sourceDelta - deltaY - (placement.box.minY() - placement.y) : targetElement.getGroundLevelDelta();
-            var piece = createPiece(context, placed, placement.position, targetDelta, targetRotation, placement.box);
+            var piece = PieceSources.createPiece(placed, placement.position, targetDelta, targetRotation, placement.box, context);
             int junctionY = sourceRigid ? sourceBoxY + localY : targetRigid ? placement.y + targetLocalY : baseHeight() + deltaY / 2;
             var jigsawPos = jigsaw.info().pos();
             place(this, new Node(piece, targetElement, this, free, source.depth + 1),

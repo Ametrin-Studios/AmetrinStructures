@@ -2,6 +2,7 @@ package com.ametrin.structures.structure.jigsaw;
 
 import com.ametrin.structures.registry.ASPieceSources;
 import com.ametrin.structures.structure.modular.PieceSource;
+import com.ametrin.structures.structure.modular.PieceSources;
 import com.ametrin.structures.structure.modular.PieceSourceType;
 import com.ametrin.structures.structure.modular.TemplateEntry;
 import com.ametrin.structures.util.ASLog;
@@ -103,7 +104,7 @@ public record JigsawSource(
             }
             position = origin.subtract(anchor.get().info().pos().subtract(origin));
         }
-        var start = JigsawAssembler.createPiece(context, element, position, -offset.getY(), rotation, element.getBoundingBox(templates, position, rotation));
+        var start = PieceSources.createPiece(element, position, -offset.getY(), rotation, context);
         start.move(0, position.getY() - start.getBoundingBox().minY(), 0);
         builder.addPiece(start);
 

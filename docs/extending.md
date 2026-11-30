@@ -37,7 +37,7 @@ A piece source decides which pieces a modular structure places. Register a `Piec
 
 Create pieces relative to `context.origin()`, which is at Y 0. The structure moves them to the start height afterwards, measured under them.
 
-`PieceSources.createPiece(entry, context)` creates the same piece the built-in sources use. The context holds the structure's settings: terrain adaptation, liquid settings, foundation and processors. `createPiece` applies them. Pieces you create yourself need to take them from the context, since the structure doesn't hand them over afterwards.
+`PieceSources.createPiece(entry, context)` creates the same piece the built-in sources use. For a pool element, `PieceSources.createPiece(element, position, groundLevelDelta, rotation, context)` creates the piece a jigsaw layout would. The context holds the structure's settings: terrain adaptation, liquid settings, foundation and processors. `createPiece` applies them. Pieces you create yourself need to take them from the context, since the structure doesn't hand them over afterwards.
 
 Pieces that depend on the terrain or on the other pieces, like a jigsaw layout's, can be added in a step registered with `context.afterPlacement(...)`. It runs once every source appended its pieces and they're at their start height, and returns false to reject the spot.
 
