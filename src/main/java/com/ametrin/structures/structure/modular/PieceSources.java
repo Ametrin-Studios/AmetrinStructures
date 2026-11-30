@@ -1,16 +1,23 @@
 package com.ametrin.structures.structure.modular;
 
 import com.ametrin.structures.registry.ASPieceSources;
+import com.ametrin.structures.structure.jigsaw.ConditionalPoolElement;
 import com.ametrin.structures.structure.jigsaw.JigsawSource;
+import com.ametrin.structures.structure.jigsaw.StructureElements;
 import com.google.common.collect.ImmutableList;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderGetter;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.random.SimpleWeightedRandomList;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 
@@ -96,6 +103,20 @@ public final class PieceSources {
     public static StructurePiece createPiece(TemplateEntry entry, PieceSource.Context context) {
         return ModularStructurePiece.create(context.generation().structureTemplateManager(), entry, context.origin(), context.rotation(),
                 context.terrainAdaptation(), context.liquidSettings(), context.processors(), context.foundation());
+    }
+
+    /// A piece for `element` with the structure's settings, like jigsaw layouts create them. A [ConditionalPoolElement]'s limits don't apply outside a layout.
+    ///
+    /// @param groundLevelDelta how far above the bottom of the element the ground lies
+    public static PoolElementStructurePiece createPiece(StructurePoolElement element, BlockPos position, int groundLevelDelta, Rotation rotation, PieceSource.Context context) {
+        return createPiece(element, position, groundLevelDelta, rotation, element.getBoundingBox(context.generation().structureTemplateManager(), position, rotation), context);
+    }
+
+    /// With a `box` other than the element's own, like the expansion hack's taller box.
+    public static PoolElementStructurePiece createPiece(StructurePoolElement element, BlockPos position, int groundLevelDelta, Rotation rotation, BoundingBox box, PieceSource.Context context) {
+        var inner = element instanceof ConditionalPoolElement conditional ? conditional.element() : element;
+        var placed = StructureElements.withStructureSettings(inner, context.processors(), context.foundation());
+        return new PoolElementStructurePiece(context.generation().structureTemplateManager(), placed, position, groundLevelDelta, rotation, box, context.liquidSettings());
     }
 
     public abstract static class NestingBuilder {
