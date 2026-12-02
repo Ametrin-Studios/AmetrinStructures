@@ -1,6 +1,6 @@
 # Ametrin Structures
 
-An open source library mod for Minecraft structure mod developers.
+An open source, low-boilerplate, data-driven structure library mod for Minecraft mod developers.
 
 - **Foam** - marker blocks for space that should stay air. Plain air in a template is treated as structure void. Foam can spread on its own to fill a region.
 - **Modular structures** - a built-in structure type that combines templates, jigsaw layouts and piece sources of your own. Everything is data driven, so pack authors can modify structures.
@@ -17,9 +17,9 @@ An open source library mod for Minecraft structure mod developers.
 - [Structures](docs/structures.md): structure sets, placements and modular structures
 - [Jigsaw layouts](docs/jigsaw.md): jigsaw layouts and template pools
 - [Fixtures](docs/fixtures.md): fixtures, presets, conditions and spawner profiles
-- [Extending](docs/extending.md): your own filters, piece sources, structures, fixtures and foam
+- [Extending](docs/extending.md): your own filters, piece sources, pieces, pool elements, structures, fixtures and foam
 - [Debugging](docs/debugging.md): the debugging commands
 
 [Dungeons Enhanced](https://github.com/Ametrin-Studios/DungeonsEnhanced) is a source-available mod built on this library, if you want a real example. If you have questions, ask on the [Ametrin Studios discord](https://discord.gg/Ye6WxRV2Tt).
 
-Disclaimer: This mod is inspired by [Structure Gel API](https://www.curseforge.com/minecraft/mc-mods/structure-gel-api).
+Disclaimer: Some parts of this mod are inspired by [Structure Gel API](https://www.curseforge.com/minecraft/mc-mods/structure-gel-api).

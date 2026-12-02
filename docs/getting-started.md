@@ -82,7 +82,7 @@ public final class ExampleStructures {
             .modular(tower -> tower
                     .surface()
                     .single("ruined_tower")
-                    .filterFlatness(3)
+                    .filterHeightRange(63, 120)
                     .biomes(BiomeTags.IS_FOREST)));
 }
 ```
@@ -92,7 +92,7 @@ public final class ExampleStructures {
 - `modular(...)`: adds a modular structure to the set.
 - `surface()`: puts the structure's origin on the surface.
 - `single("ruined_tower")`: places the template `examplemod:ruined_tower`.
-- `filterFlatness(3)`: skips spots where the ground varies by more than 3 blocks. Use sparingly.
+- `filterHeightRange(63, 120)`: only generates where the start height is between Y 63 and 120, so the tower stays off high mountains.
 - `biomes(...)`: where it can generate. Defaults to all overworld biomes.
 
 ## 4. Add it to datagen
