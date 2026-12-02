@@ -1,6 +1,6 @@
 # Extending the library
 
-Most parts of the library are registry based. Implement the interface, give it a `MapCodec`, and register a type for it in the library's registry with a normal `DeferredRegister`. It then works from the Java builders and from JSON. The registry keys are in `ASRegistries`.
+Most parts of the library are registry based. Implement the interface, give it a `MapCodec`, and register a type for it in the library's registry with a normal `DeferredRegister`. The registry keys are in `ASRegistries`.
 
 ## Placement filters
 
@@ -25,9 +25,9 @@ static final DeferredRegister<PlacementFilterType> FILTERS = DeferredRegister.cr
 static final DeferredHolder<PlacementFilterType, PlacementFilterType> MIN_HEIGHT = FILTERS.register("min_height", () -> new PlacementFilterType(MinHeight.CODEC));
 ```
 
-Add it with `.filter(new MinHeight(40))` on any structure builder. The context has the start position, the bounding box of all pieces and a `TerrainSampler`. Use the sampler instead of the chunk generator for terrain heights. It caches the lookups and shares them with the other filters.
+Add it with `.filter(new MinHeight(40))` on a structure builder. The context has the start position, the bounding box of all pieces and a `TerrainSampler`. Use the sampler instead of the chunk generator for terrain heights. It caches the lookups and shares them with the other filters.
 
-The spread report names a failed filter by its type id, so your filters show up there without extra work.
+The spread report names a failed filter by its type id.
 
 Reference: [`PlacementFilters`](../src/main/java/com/ametrin/structures/structure/filter/PlacementFilters.java) and [`ASPlacementFilters`](../src/main/java/com/ametrin/structures/registry/ASPlacementFilters.java).
 
@@ -37,13 +37,36 @@ A piece source decides which pieces a modular structure places. Register a `Piec
 
 Create pieces relative to `context.origin()`, which is at Y 0. The structure moves them to the start height afterwards, measured under them.
 
-`PieceSources.createPiece(entry, context)` creates the same piece the built-in sources use. For a pool element, `PieceSources.createPiece(element, position, groundLevelDelta, rotation, context)` creates the piece a jigsaw layout would. The context holds the structure's settings: terrain adaptation, liquid settings, foundation and processors. `createPiece` applies them. Pieces you create yourself need to take them from the context, since the structure doesn't hand them over afterwards.
+`PieceSources.createPiece(entry, context)` creates the same piece the built-in sources use, and `PieceSources.createPiece(element, position, groundLevelDelta, rotation, context)` the piece a jigsaw layout creates for a pool element. Both apply the structure's settings from the context: terrain adaptation, liquid settings, foundation and processors. Pieces you create yourself take them from the context, see [template pieces](#template-pieces) and [pool elements](#pool-elements).
 
 Pieces that depend on the terrain or on the other pieces, like a jigsaw layout's, can be added in a step registered with `context.afterPlacement(...)`. It runs once every source appended its pieces and they're at their start height, and returns false to reject the spot.
 
 `templates()` lists every template entry the source can place, so `/ametrin structures check` can check them.
 
 Reference: [`PieceSources`](../src/main/java/com/ametrin/structures/structure/modular/PieceSources.java) and [`ASPieceSources`](../src/main/java/com/ametrin/structures/registry/ASPieceSources.java).
+
+## Template pieces
+
+For template pieces of your own, extend `ExtendedTemplateStructurePiece`. Like the modular structure's pieces, it runs fixtures, removes foam, places foundations, leaves out structure blocks, sets up mobs and fits the terrain to a `TerrainBox`. Template pieces that don't extend it place fixture blocks as they are.
+
+The piece doesn't get the structure's settings on its own. Pass the terrain adaptation to its constructor and set the rest. In a piece source they're in the context:
+
+```java
+var piece = new TowerPiece(context.generation().structureTemplateManager(), context.origin(), context.rotation(), context.terrainAdaptation());
+piece.setLiquidSettings(context.liquidSettings());
+piece.setFoundation(context.foundation());
+builder.addPiece(piece);
+```
+
+`setStructureProcessors(...)` sets the structure's processors. An `ExtendedStructure`, like a modular structure, sets them on its pieces itself, so only other structures call it.
+
+Reference: [`ExtendedTemplateStructurePiece`](../src/main/java/com/ametrin/structures/structure/ExtendedTemplateStructurePiece.java).
+
+## Pool elements
+
+A pool element type of your own implements `StructureSettingsElement` to take the structure's processors and foundation. Other structures share the element, so return a copy that carries them. Jigsaw layouts and `PieceSources.createPiece(element, ...)` place the copy with the structure's liquid settings and terrain adaptation. Unless the element extends `ExtendedSinglePoolElement`, it doesn't run fixtures, remove foam or use a terrain box.
+
+Reference: [`StructureSettingsElement`](../src/main/java/com/ametrin/structures/structure/jigsaw/StructureSettingsElement.java) and [`ExtendedSinglePoolElement`](../src/main/java/com/ametrin/structures/structure/jigsaw/ExtendedSinglePoolElement.java).
 
 ## Structures of your own
 
@@ -99,7 +122,7 @@ Pass the extended settings on, and filters, processors and `onlyWhenPickedFirst(
 
 Reference: [`ExtendedStructure`](../src/main/java/com/ametrin/structures/structure/ExtendedStructure.java).
 
-### Template pieces
+### Template entries
 
 To place [template entries](structures.md#json) the way modular structures do, use `ModularStructurePiece.create(...)`. It takes the entry, the origin and rotation, and the structure's terrain adaptation, liquid settings, processors and foundation. Entries without their own processors or foundation take the structure's. A structure can keep its entries in its codec with `TemplateEntry.CODEC`:
 
@@ -110,15 +133,9 @@ for (var entry : entries) {
 }
 ```
 
-For template pieces of your own, extend `ExtendedTemplateStructurePiece`. Like the modular structure's pieces, it runs fixtures, removes foam, places foundations, leaves out structure blocks, sets up mobs and fits the terrain to a `TerrainBox`. The piece decides its own terrain adaptation, so pass it the structure's `terrainAdaptation()`. An `ExtendedStructure` hands these pieces the structure's processors itself. Other template pieces place fixture blocks as they are.
+For pieces of your own, see [template pieces](#template-pieces).
 
-Reference: [`ModularStructurePiece`](../src/main/java/com/ametrin/structures/structure/modular/ModularStructurePiece.java) and [`ExtendedTemplateStructurePiece`](../src/main/java/com/ametrin/structures/structure/ExtendedTemplateStructurePiece.java).
-
-### Pool elements
-
-A pool element type of your own can implement `StructureSettingsElement` to take the structure's processors and foundation in modular structures and their jigsaw layouts.
-
-Reference: [`StructureSettingsElement`](../src/main/java/com/ametrin/structures/structure/jigsaw/StructureSettingsElement.java).
+Reference: [`ModularStructurePiece`](../src/main/java/com/ametrin/structures/structure/modular/ModularStructurePiece.java).
 
 ## Placements
 

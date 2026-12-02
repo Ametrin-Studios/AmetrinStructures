@@ -7,7 +7,7 @@
 /ametrin structures spread set <structure_set> [radius] [color] [rejected [all]]
 ```
 
-Reports where a structure would generate around you and why it doesn't generate in other spots. It doesn't generate anything. It works for any structure, not just this library's, and needs operator permissions.
+Reports where a structure would generate around you and why it doesn't generate in other spots. It doesn't generate anything. It needs operator permissions.
 
 - With a tag, it reports all structures in the tag, through every structure set that has one of them.
 - With `set`, it reports all structures in that set, using only that set's placement. This is useful to check how a set spreads, e.g. one whose structures take each other's spots.
