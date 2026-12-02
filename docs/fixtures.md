@@ -35,7 +35,7 @@ In the fixture's screen, choose the `preset` type and enter the preset's id. It'
 - To use the whole list, make the preset the only alternative.
 - To use it as one option, mix it with others, e.g. weight 5 for `empty` and 1 for a `rare_chest` preset.
 
-When the preset is picked, it picks from its own alternatives, so its weights work the same everywhere. Presets can use other presets, and their generation chances multiply. Offset, gravity, `becomes`, facing and post-processing still come from the fixture block.
+When the preset is picked, it picks from its own alternatives. Presets can use other presets, and their generation chances multiply. Offset, gravity, `becomes`, facing and post-processing still come from the fixture block.
 
 Presets are stored at `data/<namespace>/ametrin_structures/fixture_preset/<name>.json`. Each alternative has the fixture's fields next to its `type`, `weight` and `generation_chance`:
 
@@ -52,7 +52,7 @@ Reference: [`FixturePreset`](../src/main/java/com/ametrin/structures/fixture/Fix
 
 ## Conditions
 
-Any alternative, in a fixture block or a preset, can have `conditions`. They're tested at the position the fixture acts on, after the marker is removed. Alternatives whose conditions fail are dropped before picking, and the rest keep their relative weights. If none pass, the fixture does nothing.
+An alternative can have `conditions`. They're tested at the position the fixture acts on, after the marker is removed. Alternatives whose conditions fail are dropped before picking, and the rest keep their relative weights. If none pass, the fixture does nothing.
 
 ```json
 {"fixtures": [

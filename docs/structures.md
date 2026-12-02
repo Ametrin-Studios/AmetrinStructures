@@ -21,7 +21,7 @@ set.evenSpreadPlacement(spread -> spread
         .exclusionZone(ExampleTags.CASTLES, 8))
 ```
 
-`horizontalPlacement(...)` takes any other `StructurePlacement`, vanilla or your own. The overload with a function gets the bootstrap context, for placements that need registry entries.
+`horizontalPlacement(...)` takes any other `StructurePlacement`. The overload with a function gets the bootstrap context, for placements that need registry entries.
 
 ### Several structures per set
 
@@ -63,7 +63,7 @@ To create a modular structure outside a bootstrap, use `ModularStructure.builder
 
 ### Excluding dimensions
 
-Biomes keep most structures in the right dimension. When a dimension reuses vanilla's biomes, the `ametrin_structures:excluded_dimensions` data map takes structure sets out of it. It works for any set, vanilla and modded, e.g. in `data/<namespace>/data_maps/worldgen/structure_set/excluded_dimensions.json`:
+Biomes keep most structures in the right dimension. When a dimension reuses vanilla's biomes, the `ametrin_structures:excluded_dimensions` data map takes structure sets out of it. It goes in `data/<namespace>/data_maps/worldgen/structure_set/excluded_dimensions.json`:
 
 ```json
 {
@@ -173,7 +173,7 @@ Filters run in order once the structure has a start height, and the structure on
 
 ## Processors
 
-`processors(...)` on a structure runs on every template piece that has no processors of its own, in jigsaw layouts too. A piece's own processors replace the structure's. Add `InlineFromStructureProcessor.INSTANCE` to its list to run the structure's processors at that point.
+`processors(...)` on a structure runs on every template piece that has no processors of its own. A piece's own processors replace the structure's. Add `InlineFromStructureProcessor.INSTANCE` to its list to run the structure's processors at that point.
 
 Every piece gets a `RemoveFoamProcessor` automatically. Add one yourself to fill foam with something else, e.g. `RemoveFoamProcessor.WATER` to flood a sunken build.
 
@@ -204,7 +204,7 @@ The library adds these processors:
 
 ## Lake proofing
 
-Lakes don't carve into structures in the `#ametrin_structures:lake_proof` structure tag. This works for any structure.
+Lakes don't carve into structures in the `#ametrin_structures:lake_proof` structure tag.
 
 ## JSON
 

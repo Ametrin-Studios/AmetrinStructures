@@ -1,6 +1,6 @@
 # Ametrin Structures
 
-An open source library mod for Minecraft structure mod developers.
+An open source, low-boilerplate, data-driven structure library mod for Minecraft mod developers.
 
 **The library is in beta.** Any update can contain breaking changes, so check the [changelog](changelog.md) before updating.
 
@@ -19,12 +19,12 @@ An open source library mod for Minecraft structure mod developers.
 - [Structures](docs/structures.md): structure sets, placements and modular structures
 - [Jigsaw layouts](docs/jigsaw.md): jigsaw layouts and template pools
 - [Fixtures](docs/fixtures.md): fixtures, presets, conditions and spawner profiles
-- [Extending](docs/extending.md): your own filters, piece sources, structures, fixtures and foam
+- [Extending](docs/extending.md): your own filters, piece sources, pieces, pool elements, structures, fixtures and foam
 - [Debugging](docs/debugging.md): the debugging commands
 
 [Dungeons Enhanced](https://github.com/Ametrin-Studios/DungeonsEnhanced) is a source-available mod built on this library, if you want a real example. If you have questions, ask on the [Ametrin Studios discord](https://discord.gg/Ye6WxRV2Tt). Want to help? See [contributing](CONTRIBUTING.md).
 
-Disclaimer: This mod is inspired by [Structure Gel API](https://www.curseforge.com/minecraft/mc-mods/structure-gel-api).
+Disclaimer: Some parts of this mod are inspired by [Structure Gel API](https://www.curseforge.com/minecraft/mc-mods/structure-gel-api).
 
 ## License
 
