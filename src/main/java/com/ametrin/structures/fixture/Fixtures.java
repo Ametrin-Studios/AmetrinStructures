@@ -5,6 +5,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.TickTask;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.RandomizableContainer;
 import net.minecraft.world.entity.*;
@@ -38,6 +40,16 @@ public final class Fixtures {
     private static final Map<EntityType<?>, Boolean> HANGING_TYPES = new ConcurrentHashMap<>();
 
     private Fixtures() {}
+
+    /// Runs `task` on the server thread after the current task, like a chunk being promoted, is done.
+    // Global loot modifiers may read the chunk the loot rolls in. Inside its load events that's only safe on plain
+    // NeoForge, which hands out the loading chunk directly. Other chunk systems like C2ME's may wait for the chunk
+    // to finish loading, which can't happen until the event returns.
+    static void afterChunkLoad(ServerLevel level, Runnable task) {
+        var server = level.getServer();
+        server.schedule(new TickTask(server.getTickCount(), task));
+        // `execute` would run the task right away
+    }
 
     /// Whether the block's entity takes a loot table, modded ones included.
     public static boolean isLootContainer(BlockState state) {

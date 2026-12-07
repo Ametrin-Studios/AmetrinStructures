@@ -4,6 +4,7 @@ import com.ametrin.structures.fixture.*;
 import com.ametrin.structures.registry.ASAttachments;
 import com.ametrin.structures.registry.ASBlocks;
 import com.ametrin.structures.registry.ASSpawnerProfiles;
+import com.ametrin.structures.spawner.EntityDataBuilder;
 import com.ametrin.structures.spawner.SpawnerAccess;
 import com.ametrin.structures.structure.modular.ModularStructurePiece;
 import com.ametrin.structures.structure.modular.TemplateEntry;
@@ -18,7 +19,9 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -35,6 +38,7 @@ import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -52,6 +56,7 @@ final class FixtureLayout {
     private static final Vec3i SIZE = new Vec3i(43, 10, 5);
     private static final ResourceKey<TrialSpawnerConfig> TRIAL_HUSK =
             ResourceKey.create(Registries.TRIAL_SPAWNER_CONFIG, Identifier.withDefaultNamespace("trial_chamber/melee/husk/normal"));
+    private static final ResourceKey<LootTable> ARMOR = ResourceKey.create(Registries.LOOT_TABLE, ASGameTests.id("armor"));
 
     record Entry(String name, BlockPos pos, Marker marker, BiConsumer<GameTestHelper, BlockPos> check) {}
 
@@ -79,8 +84,12 @@ final class FixtureLayout {
                 helper.assertBlockPresent(Blocks.FURNACE, pos);
                 helper.assertFalse(helper.getBlockEntity(pos, FurnaceBlockEntity.class).isEmpty(), "furnace is empty");
             }),
-            entry("entity", 2, EntityFixture.of(EntityTypes.ARMOR_STAND), (helper, pos) ->
-                    helper.assertEntityPresent(EntityTypes.ARMOR_STAND, pos)),
+            // The table rolls a helmet and a chestplate. The helmet set on the fixture wins over the table's.
+            entry("entity", 2, EntityFixture.of(new EntityDataBuilder(EntityTypes.ARMOR_STAND).equip(EquipmentSlot.HEAD, Items.DIAMOND_HELMET)).withEquipment(ARMOR), (helper, pos) -> {
+                var stand = helper.findOneEntity(EntityTypes.ARMOR_STAND);
+                helper.assertValueEqual(stand.getItemBySlot(EquipmentSlot.HEAD).getItem(), Items.DIAMOND_HELMET, "head");
+                helper.assertValueEqual(stand.getItemBySlot(EquipmentSlot.CHEST).getItem(), Items.IRON_CHESTPLATE, "chest");
+            }),
             entry("villager", 3, new VillagerFixture(Optional.empty(), Optional.of(VillagerProfession.LIBRARIAN), false), (helper, pos) ->
                     helper.assertTrue(helper.getEntities(EntityTypes.VILLAGER).stream()
                             .anyMatch(villager -> villager.getVillagerData().profession().is(VillagerProfession.LIBRARIAN)), "no librarian")),

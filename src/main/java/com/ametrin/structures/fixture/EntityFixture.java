@@ -1,5 +1,6 @@
 package com.ametrin.structures.fixture;
 
+import com.ametrin.structures.registry.ASAttachments;
 import com.ametrin.structures.registry.ASFixtures;
 import com.ametrin.structures.spawner.EntityDataBuilder;
 import com.mojang.serialization.*;
@@ -16,6 +17,7 @@ import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 
 import java.util.*;
 import java.util.stream.Stream;
@@ -94,41 +96,64 @@ public record EntityFixture(
                 deathLootTable.ifPresent(table -> mob.lootTable = Optional.of(table));
             }
             if (spawned instanceof LivingEntity living) {
-                equipment.ifPresent(table -> equip(living, new EquipmentTable(table, equipmentDropChance)));
                 items.forEach((slot, item) -> living.setItemSlot(slot, item.create()));
+                equipment.ifPresent(table -> living.setData(ASAttachments.PENDING_EQUIPMENT,
+                        new PendingEquipment(table, equipmentDropChance, context.random().nextLong(), items.keySet())));
             }
         });
     }
 
-    // Only mobs roll equipment tables themselves. Other living entities, like armor stands, use the same
-    // slot rules but get no drop chances, since they drop everything they hold anyway.
-    private static void equip(LivingEntity living, EquipmentTable table) {
-        if (living instanceof Mob mob) {
-            mob.equip(table);
-            return;
+    public static void equipPending(EntityJoinLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof LivingEntity living && living.hasData(ASAttachments.PENDING_EQUIPMENT)) {
+            Fixtures.afterChunkLoad(level, () -> {
+                if (!living.isRemoved() && living.getExistingDataOrNull(ASAttachments.PENDING_EQUIPMENT) instanceof PendingEquipment pending) {
+                    pending.equip(living, level);
+                    living.removeData(ASAttachments.PENDING_EQUIPMENT);
+                }
+            });
         }
-        if (!(living.level() instanceof ServerLevel level)) {
-            return;
+    }
+
+    public record PendingEquipment(ResourceKey<LootTable> lootTable, float dropChance, long seed, Set<EquipmentSlot> fixedSlots) {
+        public static final MapCodec<PendingEquipment> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                        LootTable.KEY_CODEC.fieldOf("loot_table").forGetter(PendingEquipment::lootTable),
+                        Codec.FLOAT.fieldOf("drop_chance").forGetter(PendingEquipment::dropChance),
+                        Codec.LONG.fieldOf("seed").forGetter(PendingEquipment::seed),
+                        EquipmentSlot.CODEC.listOf().<Set<EquipmentSlot>>xmap(Set::copyOf, List::copyOf).optionalFieldOf("fixed_slots", Set.of()).forGetter(PendingEquipment::fixedSlots))
+                .apply(instance, PendingEquipment::new));
+
+        public PendingEquipment {
+            fixedSlots = Set.copyOf(fixedSlots);
         }
-        var params = new LootParams.Builder(level)
-                .withParameter(LootContextParams.ORIGIN, living.position())
-                .withParameter(LootContextParams.THIS_ENTITY, living)
-                .create(LootContextParamSets.EQUIPMENT);
-        var user = new EquipmentUser() {
-            @Override
-            public void setItemSlot(EquipmentSlot slot, ItemStack stack) {
-                living.setItemSlot(slot, stack);
-            }
 
-            @Override
-            public ItemStack getItemBySlot(EquipmentSlot slot) {
-                return living.getItemBySlot(slot);
-            }
+        void equip(LivingEntity living, ServerLevel level) {
+            var params = new LootParams.Builder(level)
+                    .withParameter(LootContextParams.ORIGIN, living.position())
+                    .withParameter(LootContextParams.THIS_ENTITY, living)
+                    .create(LootContextParamSets.EQUIPMENT);
+            var user = new EquipmentUser() {
+                @Override
+                public void setItemSlot(EquipmentSlot slot, ItemStack stack) {
+                    if (!fixedSlots.contains(slot)) {
+                        living.setItemSlot(slot, stack);
+                    }
+                }
 
-            @Override
-            public void setDropChance(EquipmentSlot slot, float dropChance) {}
-        };
-        user.equip(table, params);
+                @Override
+                public ItemStack getItemBySlot(EquipmentSlot slot) {
+                    return living.getItemBySlot(slot);
+                }
+
+                @Override
+                public void setDropChance(EquipmentSlot slot, float dropChance) {
+                    // other living entities (like armor stands) drop everything they hold anyway
+                    if (living instanceof Mob mob) {
+                        mob.setDropChance(slot, dropChance);
+                    }
+                }
+            };
+            user.equip(lootTable, params, seed, new EquipmentTable(lootTable, dropChance).slotDropChances());
+        }
     }
 
     @Override
