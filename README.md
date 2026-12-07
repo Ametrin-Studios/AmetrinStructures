@@ -23,3 +23,7 @@ An open source, low-boilerplate, data-driven structure library mod for Minecraft
 [Dungeons Enhanced](https://github.com/Ametrin-Studios/DungeonsEnhanced) is a source-available mod built on this library, if you want a real example. If you have questions, ask on the [Ametrin Studios discord](https://discord.gg/Ye6WxRV2Tt).
 
 Disclaimer: Some parts of this mod are inspired by [Structure Gel API](https://www.curseforge.com/minecraft/mc-mods/structure-gel-api).
+
+## License
+
+The code is licensed under [MIT](LICENSE). The license doesn't cover the names "Ametrin Structures" and "Ametrin Studios" or the logo (`src/main/resources/icon.png`). Copies, forks and ports have to be released under a different name and logo, unless agreed otherwise with us.
