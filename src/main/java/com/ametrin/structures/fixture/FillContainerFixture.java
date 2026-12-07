@@ -23,9 +23,7 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.attachment.AttachmentHolder;
 import net.neoforged.neoforge.event.level.ChunkEvent;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -76,21 +74,15 @@ public record FillContainerFixture(ResourceKey<LootTable> lootTable, BlockState 
 
     // NeoForge hands out the loading chunk directly while this event runs so rolling here is safe
     public static void fillPending(ChunkEvent.Load event) {
-        if (!(event.getLevel() instanceof ServerLevel level)) {
+        if (!event.isNewChunk() || !(event.getLevel() instanceof ServerLevel level)) {
             return;
         }
         var chunk = event.getChunk();
-        var key = ASAttachments.PENDING_LOOT.get();
-        var id = NeoForgeRegistries.ATTACHMENT_TYPES.getKey(key).toString();
+        // Also loads block entities saved before the chunk finished generating. Vanilla loads them once the chunk ticks anyway.
         for (var pos : chunk.getBlockEntitiesPos()) {
-            // only load those with pending loot (Block entities saved before the chunk finished generating are still unloaded)
-            var unloaded = chunk.getBlockEntityNbt(pos);
-            if (unloaded != null && unloaded.getCompound(AttachmentHolder.ATTACHMENTS_NBT_KEY).filter(attachments -> attachments.contains(id)).isEmpty()) {
-                continue;
-            }
-            if (chunk.getBlockEntity(pos) instanceof BlockEntity blockEntity && blockEntity.getExistingDataOrNull(key) instanceof PendingLoot pending) {
+            if (chunk.getBlockEntity(pos) instanceof BlockEntity blockEntity && blockEntity.getExistingDataOrNull(ASAttachments.PENDING_LOOT) instanceof PendingLoot pending) {
                 pending.fill(blockEntity, level);
-                blockEntity.removeData(key);
+                blockEntity.removeData(ASAttachments.PENDING_LOOT);
             }
         }
     }
