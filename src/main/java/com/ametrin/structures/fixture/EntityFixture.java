@@ -103,13 +103,14 @@ public record EntityFixture(
         });
     }
 
-    // generated entities join while NeoForge hands out their loading chunk directly, so rolling here is safe
     public static void equipPending(EntityJoinLevelEvent event) {
-        if (event.getLevel() instanceof ServerLevel level
-                && event.getEntity() instanceof LivingEntity living
-                && living.getExistingDataOrNull(ASAttachments.PENDING_EQUIPMENT) instanceof PendingEquipment pending) {
-            pending.equip(living, level);
-            living.removeData(ASAttachments.PENDING_EQUIPMENT);
+        if (event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof LivingEntity living && living.hasData(ASAttachments.PENDING_EQUIPMENT)) {
+            Fixtures.afterChunkLoad(level, () -> {
+                if (!living.isRemoved() && living.getExistingDataOrNull(ASAttachments.PENDING_EQUIPMENT) instanceof PendingEquipment pending) {
+                    pending.equip(living, level);
+                    living.removeData(ASAttachments.PENDING_EQUIPMENT);
+                }
+            });
         }
     }
 

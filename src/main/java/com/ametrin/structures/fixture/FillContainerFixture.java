@@ -72,7 +72,6 @@ public record FillContainerFixture(ResourceKey<LootTable> lootTable, BlockState 
         }
     }
 
-    // NeoForge hands out the loading chunk directly while this event runs so rolling here is safe
     public static void fillPending(ChunkEvent.Load event) {
         if (!event.isNewChunk() || !(event.getLevel() instanceof ServerLevel level)) {
             return;
@@ -80,9 +79,14 @@ public record FillContainerFixture(ResourceKey<LootTable> lootTable, BlockState 
         var chunk = event.getChunk();
         // Also loads block entities saved before the chunk finished generating. Vanilla loads them once the chunk ticks anyway.
         for (var pos : chunk.getBlockEntitiesPos()) {
-            if (chunk.getBlockEntity(pos) instanceof BlockEntity blockEntity && blockEntity.getExistingDataOrNull(ASAttachments.PENDING_LOOT) instanceof PendingLoot pending) {
-                pending.fill(blockEntity, level);
-                blockEntity.removeData(ASAttachments.PENDING_LOOT);
+            if (chunk.getBlockEntity(pos) instanceof BlockEntity blockEntity && blockEntity.hasData(ASAttachments.PENDING_LOOT)) {
+                Fixtures.afterChunkLoad(level, () -> {
+                    if (!blockEntity.isRemoved() && blockEntity.getExistingDataOrNull(ASAttachments.PENDING_LOOT) instanceof PendingLoot pending) {
+                        pending.fill(blockEntity, level);
+                        blockEntity.removeData(ASAttachments.PENDING_LOOT);
+                        blockEntity.setChanged();
+                    }
+                });
             }
         }
     }
