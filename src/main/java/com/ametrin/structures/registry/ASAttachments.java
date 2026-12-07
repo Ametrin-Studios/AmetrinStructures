@@ -1,6 +1,8 @@
 package com.ametrin.structures.registry;
 
 import com.ametrin.structures.AmetrinStructures;
+import com.ametrin.structures.fixture.EntityFixture;
+import com.ametrin.structures.fixture.FillContainerFixture;
 import com.ametrin.structures.spawner.SpawnerProfileAttachment;
 import net.neoforged.neoforge.attachment.AttachmentType;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -16,4 +18,17 @@ public final class ASAttachments {
             () -> AttachmentType.builder(() -> SpawnerProfileAttachment.DEFAULT)
                     .serialize(SpawnerProfileAttachment.CODEC.codec())
                     .build());
+
+    public static final Supplier<AttachmentType<FillContainerFixture.PendingLoot>> PENDING_LOOT = REGISTER.register("pending_loot",
+            () -> AttachmentType.<FillContainerFixture.PendingLoot>builder(ASAttachments::noDefault)
+                    .serialize(FillContainerFixture.PendingLoot.CODEC.codec())
+                    .build());
+    public static final Supplier<AttachmentType<EntityFixture.PendingEquipment>> PENDING_EQUIPMENT = REGISTER.register("pending_equipment",
+            () -> AttachmentType.<EntityFixture.PendingEquipment>builder(ASAttachments::noDefault)
+                    .serialize(EntityFixture.PendingEquipment.CODEC.codec())
+                    .build());
+
+    private static <T> T noDefault() {
+        throw new IllegalStateException("attachment has no default");
+    }
 }
