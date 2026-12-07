@@ -6,6 +6,8 @@ import com.ametrin.structures.data.provider.ASLanguageProvider;
 import com.ametrin.structures.data.provider.ASModelProvider;
 import com.ametrin.structures.debug.SpreadCommand;
 import com.ametrin.structures.debug.StructuresCommand;
+import com.ametrin.structures.fixture.EntityFixture;
+import com.ametrin.structures.fixture.FillContainerFixture;
 import com.ametrin.structures.fixture.FixturePresets;
 import com.ametrin.structures.foam.FoamBlock;
 import com.ametrin.structures.foam.FoamPresets;
@@ -41,6 +43,8 @@ public class AmetrinStructures {
         NeoForge.EVENT_BUS.addListener(SpreadCommand::forget);
         NeoForge.EVENT_BUS.addListener(FixturePresets::validateOnStart);
         NeoForge.EVENT_BUS.addListener(FoamBlock::fillOpening);
+        NeoForge.EVENT_BUS.addListener(FillContainerFixture::fillPending);
+        NeoForge.EVENT_BUS.addListener(EntityFixture::equipPending);
 
         ASDataComponents.REGISTER.register(modBus);
         ASBlocks.REGISTER.register(modBus);

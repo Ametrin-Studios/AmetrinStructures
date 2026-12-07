@@ -36,8 +36,8 @@ public final class ASGameTests {
         for (var entry : FixtureLayout.ENTRIES) {
             tests.add(new GameTest("placed_" + entry.name(), FixtureLayout.STRUCTURE, helper -> {
                 FixtureLayout.place(helper);
-                entry.check().accept(helper, entry.pos());
-                helper.succeed();
+                // Some fixtures finish a task later, like rolling equipment.
+                helper.succeedWhen(() -> entry.check().accept(helper, entry.pos()));
             }));
         }
         LootStatsGameTests.TESTS.forEach((name, test) -> tests.add(new GameTest(name, EMPTY, test)));
