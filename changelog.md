@@ -1,5 +1,11 @@
+## 0.4.2-beta
+- defer fixture loot rolls until after the chunk finished generating
+  - prevents a crash with mods that add loot modifiers to such loot tables
+  - allows authors to use chunk aware loot functions in fill_container and entity fixtures
+- expose `PieceSources.createPiece` to authors
+
 ## 0.4.1-beta
-- TerrainBox.none() to disable terrain adjustment for specific pieces
+- (26.1+) TerrainBox.none() to disable terrain adjustment for specific pieces
 - the start piece of a jigsaw layout now stands on the start height instead of sinking one block. Set y offset to -1 on the jigsaw to keep the old behavior.
 
 ## 0.4.0-beta
