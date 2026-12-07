@@ -1,17 +1,19 @@
 package com.ametrin.structures.fixture;
 
+import com.ametrin.structures.registry.ASAttachments;
 import com.ametrin.structures.registry.ASFixtures;
 import com.ametrin.structures.util.ASLog;
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.Util;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BrewingStandBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -21,6 +23,9 @@ import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.attachment.AttachmentHolder;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -32,12 +37,11 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /// A block with an inventory that doesn't take a loot table, like a brewing stand or a furnace, filled from `loot_table` when the
-/// structure generates. Unlike [LootContainerFixture], the loot is rolled right away instead of when a
-/// player first opens it. Each item goes into an
+/// structure generates. Unlike [LootContainerFixture], the loot is rolled once the chunk finishes generating instead of
+/// when a player first opens it. Each item goes into an
 /// empty slot that accepts it, preferring the slot that accepts the fewest kinds of items. That way
 /// blaze powder ends up in a brewing stand's fuel slot. Ties are broken randomly, and items that don't
-/// fit anywhere are dropped. The loot table runs during world generation, so don't use functions that
-/// search the world, like exploration maps.
+/// fit anywhere are dropped.
 ///
 /// A brewing stand's bottles follow the loot. The stand sets them itself once it ticks, so `block`
 /// leaves them out.
@@ -58,31 +62,37 @@ public record FillContainerFixture(ResourceKey<LootTable> lootTable, BlockState 
 
     @Override
     public void apply(FixtureContext context) {
-        var pos = context.actionBlockPos();
         context.placeBlock(block);
-        if (!(context.level().getBlockEntity(pos) instanceof BlockEntity blockEntity && blockEntity instanceof Container container)) {
+        if (!(context.level().getBlockEntity(context.actionBlockPos()) instanceof BlockEntity blockEntity && blockEntity instanceof Container)) {
             return;
         }
-        var level = context.level().getLevel();
-        var params = new LootParams.Builder(level)
-                .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos))
-                .create(LootContextParamSets.CHEST);
-        var items = level.getServer().reloadableRegistries().getLootTable(lootTable).getRandomItems(params, context.random());
-        var leftOver = fill(container, judge(blockEntity, level), items, context.random());
-        if (!leftOver.isEmpty()) {
-            ASLog.debug("fixture container {} at {} had no room for {}", block, pos, leftOver);
+        var pending = new PendingLoot(lootTable, context.random().nextLong());
+        if (context.level() instanceof ServerLevel level) {
+            pending.fill(blockEntity, level);
+        } else {
+            blockEntity.setData(ASAttachments.PENDING_LOOT, pending);
         }
     }
 
-    // A block entity that's still generating has no level, but some need one to decide if an item fits.
-    // A brewing stand rejects potions without one, so a copy with the level decides instead. The copy is
-    // never placed, so giving it the level doesn't affect the world.
-    private static Container judge(BlockEntity blockEntity, Level level) {
-        if (blockEntity.hasLevel() || !(blockEntity.getType().create(blockEntity.getBlockPos(), blockEntity.getBlockState()) instanceof Container copy)) {
-            return (Container) blockEntity;
+    // NeoForge hands out the loading chunk directly while this event runs so rolling here is safe
+    public static void fillPending(ChunkEvent.Load event) {
+        if (!(event.getLevel() instanceof ServerLevel level)) {
+            return;
         }
-        ((BlockEntity) copy).setLevel(level);
-        return copy;
+        var chunk = event.getChunk();
+        var key = ASAttachments.PENDING_LOOT.get();
+        var id = NeoForgeRegistries.ATTACHMENT_TYPES.getKey(key).toString();
+        for (var pos : chunk.getBlockEntitiesPos()) {
+            // only load those with pending loot (Block entities saved before the chunk finished generating are still unloaded)
+            var unloaded = chunk.getBlockEntityNbt(pos);
+            if (unloaded != null && unloaded.getCompound(AttachmentHolder.ATTACHMENTS_NBT_KEY).filter(attachments -> attachments.contains(id)).isEmpty()) {
+                continue;
+            }
+            if (chunk.getBlockEntity(pos) instanceof BlockEntity blockEntity && blockEntity.getExistingDataOrNull(key) instanceof PendingLoot pending) {
+                pending.fill(blockEntity, level);
+                blockEntity.removeData(key);
+            }
+        }
     }
 
     /// Puts each stack into empty slots of `container`, splitting it to fit. `judge`, a container of the
@@ -147,6 +157,29 @@ public record FillContainerFixture(ResourceKey<LootTable> lootTable, BlockState 
             }
         }
         return breadth;
+    }
+
+    /// Loot that's rolled into a block entity once its chunk is loaded. `seed` also orders the slots.
+    public record PendingLoot(ResourceKey<LootTable> lootTable, long seed) {
+        public static final MapCodec<PendingLoot> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+                        LootTable.KEY_CODEC.fieldOf("loot_table").forGetter(PendingLoot::lootTable),
+                        Codec.LONG.fieldOf("seed").forGetter(PendingLoot::seed))
+                .apply(instance, PendingLoot::new));
+
+        void fill(BlockEntity blockEntity, ServerLevel level) {
+            if (!(blockEntity instanceof Container container)) {
+                return;
+            }
+            var pos = blockEntity.getBlockPos();
+            var params = new LootParams.Builder(level)
+                    .withParameter(LootContextParams.ORIGIN, Vec3.atCenterOf(pos))
+                    .create(LootContextParamSets.CHEST);
+            var items = level.getServer().reloadableRegistries().getLootTable(lootTable).getRandomItems(params, seed);
+            var leftOver = FillContainerFixture.fill(container, container, items, RandomSource.create(seed));
+            if (!leftOver.isEmpty()) {
+                ASLog.debug("fixture container {} at {} had no room for {}", blockEntity.getBlockState(), pos, leftOver);
+            }
+        }
     }
 
     @Override
