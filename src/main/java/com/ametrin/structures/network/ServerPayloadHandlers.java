@@ -2,8 +2,11 @@ package com.ametrin.structures.network;
 
 import com.ametrin.structures.fixture.FixtureBlockEntity;
 import com.ametrin.structures.fixture.FixtureGeneration;
+import com.ametrin.structures.link.TemplateLinkBlockEntity;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Prediction;
 import net.minecraft.world.level.block.Block;
@@ -11,6 +14,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 import org.jetbrains.annotations.ApiStatus;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 @ApiStatus.Internal
@@ -78,5 +82,19 @@ public final class ServerPayloadHandlers {
         }
         marker.setBecomes(payload.becomes());
         player.level().sendBlockUpdated(payload.pos(), marker.getBlockState(), marker.getBlockState(), Block.UPDATE_ALL);
+    }
+
+    public static void updateTemplateLink(ASPayloads.UpdateTemplateLink payload, IPayloadContext context) {
+        editedLink(payload.pos(), context).ifPresent(link -> link.edit((ServerLevel) context.player().level(), payload.settings()));
+    }
+
+    public static void runLinkAction(ASPayloads.RunLinkAction payload, IPayloadContext context) {
+        editedLink(payload.pos(), context).ifPresent(link -> context.player().sendSystemMessage(link.run((ServerLevel) context.player().level(), payload.action(), payload.template(), payload.expected())));
+    }
+
+    private static Optional<TemplateLinkBlockEntity> editedLink(BlockPos pos, IPayloadContext context) {
+        return context.player() instanceof ServerPlayer player && player.canUseGameMasterBlocks() && player.level().isLoaded(pos) && player.level().getBlockEntity(pos) instanceof TemplateLinkBlockEntity link
+                ? Optional.of(link)
+                : Optional.empty();
     }
 }

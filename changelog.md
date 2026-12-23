@@ -1,6 +1,9 @@
+## 0.5.0-beta
+- template link block, which pushes and pulls a structure template between a world and the project's resources without overwriting newer changes
+
 ## 0.4.3-beta
 - `/ametrin structures check` now flags empty fixtures
-- fix `RemoveUnsupportedProcessor` removing supported sides on rotated or mirrored pieces and at chunk borders
+- fix `RemoveUnsupportedProcessor` removing supported sides on rotated or mirrored pieces, and at chunk borders in modular and jigsaw structures
 - fix backtracking jigsaw layouts sometimes deciding a jigsaw twice
 - fix the fixture screen cutting off values longer than 512 characters
 - invalid `becomes` text in the fixture screen keeps the saved state instead of clearing it

@@ -1,6 +1,9 @@
 package com.ametrin.structures.network;
 
 import com.ametrin.structures.AmetrinStructures;
+import com.ametrin.structures.link.LinkAction;
+import com.ametrin.structures.link.LinkSettings;
+import com.ametrin.structures.link.LinkStatus;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
@@ -28,7 +31,7 @@ import java.util.Optional;
 // Bump [#PROTOCOL_VERSION] whenever a wire shape changes.
 @ApiStatus.Internal
 public final class ASPayloads {
-    public static final String PROTOCOL_VERSION = "6";
+    public static final String PROTOCOL_VERSION = "7";
 
     private ASPayloads() {}
 
@@ -110,6 +113,41 @@ public final class ASPayloads {
 
         public static final StreamCodec<RegistryFriendlyByteBuf, UpdateFixture> STREAM_CODEC =
                 ByteBufCodecs.fromCodecWithRegistries(CODEC);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /// Client to server: commit the template link screen's changes.
+    public record UpdateTemplateLink(BlockPos pos, LinkSettings settings) implements CustomPacketPayload {
+        public static final Type<UpdateTemplateLink> TYPE = new Type<>(AmetrinStructures.locate("update_template_link"));
+
+        public static final StreamCodec<ByteBuf, UpdateTemplateLink> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, UpdateTemplateLink::pos,
+                ByteBufCodecs.fromCodec(LinkSettings.CODEC), UpdateTemplateLink::settings,
+                UpdateTemplateLink::new);
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /// Client to server: push or pull a template link's build.
+    ///
+    /// @param template the template the player saw
+    /// @param expected the status the player saw
+    public record RunLinkAction(BlockPos pos, LinkAction action, String template, LinkStatus expected) implements CustomPacketPayload {
+        public static final Type<RunLinkAction> TYPE = new Type<>(AmetrinStructures.locate("run_link_action"));
+
+        public static final StreamCodec<ByteBuf, RunLinkAction> STREAM_CODEC = StreamCodec.composite(
+                BlockPos.STREAM_CODEC, RunLinkAction::pos,
+                ByteBufCodecs.fromCodec(LinkAction.CODEC), RunLinkAction::action,
+                ByteBufCodecs.STRING_UTF8, RunLinkAction::template,
+                ByteBufCodecs.fromCodec(LinkStatus.CODEC), RunLinkAction::expected,
+                RunLinkAction::new);
 
         @Override
         public Type<? extends CustomPacketPayload> type() {

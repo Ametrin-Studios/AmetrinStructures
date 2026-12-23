@@ -4,6 +4,7 @@ import com.ametrin.structures.AmetrinStructures;
 import com.ametrin.structures.fixture.FixtureBlock;
 import com.ametrin.structures.foam.FoamBlock;
 import com.ametrin.structures.foam.FoamSpreaderBlock;
+import com.ametrin.structures.link.TemplateLinkBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -27,6 +28,15 @@ public final class ASBlocks {
                     .noLootTable()
                     .noOcclusion()
                     .dynamicShape() // The support shape follows the block entity's becomes state, so it can't be cached per state.
+                    .pushReaction(PushReaction.IMMOVEABLE));
+
+    public static final DeferredBlock<TemplateLinkBlock> TEMPLATE_LINK = REGISTER.registerBlock(
+            "template_link",
+            TemplateLinkBlock::new,
+            properties -> properties
+                    .mapColor(MapColor.COLOR_LIGHT_GRAY)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
                     .pushReaction(PushReaction.IMMOVEABLE));
 
     private static BlockBehaviour.Properties foamProperties(BlockBehaviour.Properties properties) {
