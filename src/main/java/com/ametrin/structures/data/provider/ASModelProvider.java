@@ -2,6 +2,7 @@ package com.ametrin.structures.data.provider;
 
 import com.ametrin.structures.AmetrinStructures;
 import com.ametrin.structures.fixture.FixtureBlock;
+import com.ametrin.structures.link.TemplateLinkBlock;
 import com.ametrin.structures.registry.ASBlocks;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
@@ -26,6 +27,7 @@ public class ASModelProvider extends ModelProvider {
         trivialCube(blockModels, ASBlocks.FOAM.get());
         donateModelTo(blockModels, ASBlocks.FOAM.get(), ASBlocks.FOAM_SPREADER.get());
         fixture(blockModels);
+        templateLink(blockModels);
     }
 
     public static void donateModelTo(BlockModelGenerators blockModels, Block donor, Block copyTo) {
@@ -58,5 +60,15 @@ public class ASModelProvider extends ModelProvider {
         );
 
         blockModels.registerSimpleItemModel(block, model);
+    }
+
+    private static void templateLink(BlockModelGenerators blockModels) {
+        var block = ASBlocks.TEMPLATE_LINK.get();
+        var side = TextureMapping.getBlockTexture(Blocks.STRUCTURE_BLOCK);
+        var linked = ModelTemplates.CUBE_COLUMN.create(block, TextureMapping.column(side, TextureMapping.getBlockTexture(Blocks.JIGSAW, "_lock")), blockModels.modelOutput);
+        var unlinked = ModelTemplates.CUBE_COLUMN.createWithSuffix(block, "_unlinked", TextureMapping.column(side, TextureMapping.getBlockTexture(Blocks.JIGSAW, "_bottom")), blockModels.modelOutput);
+        blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block)
+                .with(BlockModelGenerators.createBooleanModelDispatch(TemplateLinkBlock.LINKED, BlockModelGenerators.plainVariant(linked), BlockModelGenerators.plainVariant(unlinked))));
+        blockModels.registerSimpleItemModel(block, linked);
     }
 }

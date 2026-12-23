@@ -4,12 +4,16 @@ import com.ametrin.structures.AmetrinStructures;
 import com.ametrin.structures.client.ASClientConfig;
 import com.ametrin.structures.client.FixtureScreen;
 import com.ametrin.structures.client.FixtureTooltip;
+import com.ametrin.structures.client.TemplateLinkScreen;
 import com.ametrin.structures.client.compat.SpreadWaypointsClient;
 import com.ametrin.structures.debug.*;
 import com.ametrin.structures.foam.FoamPresets;
 import com.ametrin.structures.foam.FoamSpread;
 import com.ametrin.structures.foam.FoamSpreadBehavior;
 import com.ametrin.structures.foam.FoamSpreadRestriction;
+import com.ametrin.structures.link.LinkStatus;
+import com.ametrin.structures.link.TemplateLinkBlockEntity;
+import com.ametrin.structures.link.TemplateLinkItem;
 import com.ametrin.structures.registry.ASBlocks;
 import com.ametrin.structures.registry.ASFoamSpreadBehaviors;
 import com.ametrin.structures.registry.ASFoamSpreadRestrictions;
@@ -40,12 +44,14 @@ public class ASLanguageProvider extends LanguageProvider {
         spread();
         check();
         structureBlocks();
+        templateLink();
     }
 
     private void blocksAndItems() {
         addBlock(ASBlocks.FOAM, "Foam");
         addBlock(ASBlocks.FOAM_SPREADER, "Foam Spreader");
         addBlock(ASBlocks.FIXTURE, "Fixture");
+        addBlock(ASBlocks.TEMPLATE_LINK, "Template Link");
         // `indoor_orthogonal` → `Indoor Orthogonal Foam`
         for (var preset : FoamPresets.ALL) {
             var words = Arrays.stream(preset.name().split("_")).map(word -> word.substring(0, 1).toUpperCase(Locale.ROOT) + word.substring(1));
@@ -227,5 +233,66 @@ public class ASLanguageProvider extends LanguageProvider {
         add(ExportTemplatesCommand.Keys.NONE, "This world has no saved templates to export");
         add(ExportTemplatesCommand.Keys.SKIPPED, "Skipped namespaces the resources have no data folder for: %s");
         add(ExportTemplatesCommand.Keys.FAILED, "Could not export the templates: %s");
+    }
+
+    private void templateLink() {
+        add(TemplateLinkItem.Keys.CONVERTED, "Linked %s");
+        add(TemplateLinkItem.Keys.NOT_SAVING, "Only structure blocks in save mode can be linked");
+        add(TemplateLinkItem.Keys.UNNAMED, "This structure block has no structure name");
+        add(TemplateLinkItem.Keys.ROTATED, "Structure blocks with a rotation or mirror can't be linked");
+        add(TemplateLinkItem.Keys.NO_BOX, "This structure block has no size");
+
+        add(TemplateLinkBlockEntity.Keys.NO_PROJECT, "Compared with the installed mods and data packs. Pushing needs a development environment.");
+        add(TemplateLinkBlockEntity.Keys.NO_FOLDERS, "Compared with the resources the game loaded. To push, set the system property %s to resource folders that exist.");
+        add(TemplateLinkBlockEntity.Keys.NO_TEMPLATE, "Enter a template name");
+        add(TemplateLinkBlockEntity.Keys.INVALID_TEMPLATE, "%s isn't a valid template name");
+        add(TemplateLinkBlockEntity.Keys.NO_NAMESPACE, "Compared with the resources the game loaded. To push, the project's resources need a data folder for the namespace %s.");
+        add(TemplateLinkBlockEntity.Keys.NO_SIZE, "The resources don't have this template. Enter the size of your build to add it.");
+        add(TemplateLinkBlockEntity.Keys.NOT_LOADED, "Not all of the build's chunks are loaded. Move closer.");
+        add(TemplateLinkBlockEntity.Keys.FAILED, "Failed: %s");
+        add(TemplateLinkBlockEntity.Keys.CHANGED, "Nothing was changed, because the template or its status is different now. Check it again.");
+        add(TemplateLinkBlockEntity.Keys.OBSTRUCTED, "%s doesn't fit, %s blocks or entities are in the way, e.g. at %s");
+        add(TemplateLinkBlockEntity.Keys.PUSHED, "Pushed %s to the resources");
+        add(TemplateLinkBlockEntity.Keys.PULLED, "Pulled %s from the resources");
+        add(TemplateLinkBlockEntity.Keys.BACKUP, ". The replaced version is saved as %s");
+        add(TemplateLinkBlockEntity.Keys.SAVED, "Saved %s in the world folder at %s");
+        add(TemplateLinkBlockEntity.Keys.MOVED, "The world's saved copy is now %s");
+
+        add(TemplateLinkScreen.Keys.TITLE, "Template Link");
+        add(TemplateLinkScreen.Keys.TEMPLATE, "Template");
+        add(TemplateLinkScreen.Keys.OFFSET, "Offset");
+        add(TemplateLinkScreen.Keys.SIZE, "Size");
+        add(TemplateLinkScreen.Keys.LINKED, "Linked");
+        add(TemplateLinkScreen.Keys.LINKED_TOOLTIP, "While off, the build isn't checked and can't be pushed or pulled. Use this for older versions and experiments.");
+        add(TemplateLinkScreen.Keys.INCLUDE_ENTITIES, "Entities");
+        add(TemplateLinkScreen.Keys.INCLUDE_ENTITIES_TOOLTIP, "Whether entities are part of the template. Always on when the template in the resources has some.");
+        add(TemplateLinkScreen.Keys.UNLINKED, "Not linked");
+        add(TemplateLinkScreen.Keys.CHECKING, "Checking…");
+        add(TemplateLinkScreen.Keys.DIFFERENCE, "Compared to the resources, %s blocks and %s entities are different");
+        add(TemplateLinkScreen.Keys.SIZE_DIFFERS, "The template in the resources has another size");
+        add(TemplateLinkScreen.Keys.HIDDEN, "This world has a saved copy of the template, which the game loads instead of the resources");
+        add(TemplateLinkScreen.Keys.APPLY, "Apply");
+        add(TemplateLinkScreen.Keys.APPLY_TOOLTIP, "Saves the settings and compares again");
+        add(TemplateLinkScreen.Keys.PUSH, "Push");
+        add(TemplateLinkScreen.Keys.PUSH_TOOLTIP, "Writes your build to the resources");
+        add(TemplateLinkScreen.Keys.SAVE_TO_WORLD, "Save to world");
+        add(TemplateLinkScreen.Keys.SAVE_TO_WORLD_TOOLTIP, "Saves your build in the world folder, like a structure block. Send the file to someone with the project to add it to the resources.");
+        add(TemplateLinkScreen.Keys.USE_MINE, "Use mine");
+        add(TemplateLinkScreen.Keys.USE_MINE_TOOLTIP, "Replaces the template in the resources with your build. The replaced version is backed up in this world.");
+        add(TemplateLinkScreen.Keys.ADD_AGAIN, "Add again");
+        add(TemplateLinkScreen.Keys.ADD_AGAIN_TOOLTIP, "Writes your build to the resources, although someone removed or renamed the template");
+        add(TemplateLinkScreen.Keys.PULL, "Pull");
+        add(TemplateLinkScreen.Keys.PULL_TOOLTIP, "Replaces your build with the template from the resources");
+        add(TemplateLinkScreen.Keys.REVERT, "Revert");
+        add(TemplateLinkScreen.Keys.USE_THEIRS, "Use theirs");
+        add(TemplateLinkScreen.Keys.REPLACE_TOOLTIP, "Replaces your build with the template from the resources. Your build is backed up in this world.");
+        add(TemplateLinkScreen.Keys.MOVE_SAVED_COPY, "Move saved copy");
+        add(TemplateLinkScreen.Keys.MOVE_SAVED_COPY_TOOLTIP, "Moves the world's saved copy to the backups, so the game loads the template from the resources");
+        add(TemplateLinkScreen.Keys.status(LinkStatus.UP_TO_DATE), "Up to date");
+        add(TemplateLinkScreen.Keys.status(LinkStatus.EDITED), "Your build has changes that aren't in the resources");
+        add(TemplateLinkScreen.Keys.status(LinkStatus.OUTDATED), "The resources have a newer version");
+        add(TemplateLinkScreen.Keys.status(LinkStatus.CONFLICTED), "Your build and the resources both changed");
+        add(TemplateLinkScreen.Keys.status(LinkStatus.NEW), "The resources don't have this template yet");
+        add(TemplateLinkScreen.Keys.status(LinkStatus.REMOVED), "The template was removed from the resources");
     }
 }

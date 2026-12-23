@@ -1,5 +1,6 @@
 package com.ametrin.structures.debug;
 
+import com.ametrin.structures.link.TemplateLinkBlockEntity;
 import com.ametrin.structures.util.ASLog;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -67,7 +68,7 @@ public final class ExportTemplatesCommand {
     }
 
     /// The resource folders templates are exported to; empty outside a development environment.
-    static List<Path> resourceRoots() {
+    public static List<Path> resourceRoots() {
         if (FMLEnvironment.isProduction()) {
             return List.of();
         }
@@ -167,7 +168,7 @@ public final class ExportTemplatesCommand {
             return List.of();
         }
         try (var namespaces = Files.list(saved)) {
-            return namespaces.filter(namespace -> Files.isDirectory(namespace.resolve(TEMPLATES)))
+            return namespaces.filter(namespace -> Files.isDirectory(namespace.resolve(TEMPLATES)) && !namespace.endsWith(TemplateLinkBlockEntity.BACKUP_NAMESPACE))
                     .map(namespace -> namespace.getFileName().toString())
                     .sorted()
                     .toList();

@@ -43,6 +43,7 @@ public class AmetrinStructuresClient {
         @SubscribeEvent
         static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
             event.registerBlockEntityRenderer(ASBlockEntities.FIXTURE.get(), FixtureRenderer::new);
+            event.registerBlockEntityRenderer(ASBlockEntities.TEMPLATE_LINK.get(), _ -> new TemplateLinkRenderer());
             if (ASClientConfig.STRUCTURE_BLOCK_NAME_TAGS.getAsBoolean()) {
                 event.registerBlockEntityRenderer(BlockEntityTypes.STRUCTURE_BLOCK, _ -> new StructureBlockRenderer());
             }

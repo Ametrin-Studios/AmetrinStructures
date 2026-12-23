@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "linked=false": {
+      "model": "ametrin_structures:block/template_link_unlinked"
+    },
+    "linked=true": {
+      "model": "ametrin_structures:block/template_link"
+    }
+  }
+}

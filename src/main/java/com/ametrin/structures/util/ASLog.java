@@ -10,6 +10,10 @@ public final class ASLog {
 
     private ASLog() {}
 
+    public static Logger logger() {
+        return LOGGER;
+    }
+
     public static void debug(String message, Object... args) {
         LOGGER.debug(message, args);
     }
