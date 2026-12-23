@@ -106,10 +106,11 @@ class StructureCheckTest {
     @Test
     void onlyFixturesWithNothingButEmptyAlternativesAreReportedAsEmpty(MinecraftServer server) throws CommandSyntaxException {
         var template = template(server, "empty_fixtures", """
-                {size: [4, 1, 1], entities: [],
+                {size: [5, 1, 1], entities: [],
                  palette: [{id: "ametrin_structures:fixture"}],
                  blocks: [
                    {pos: [0, 0, 0], state: 0, nbt: {id: "ametrin_structures:fixture", fixtures: []}},
+                   {pos: [4, 0, 0], state: 0, nbt: {id: "ametrin_structures:fixture", mark_post_processing: true, fixtures: []}},
                    {pos: [1, 0, 0], state: 0, nbt: {id: "ametrin_structures:fixture", fixtures: [
                      {type: "ametrin_structures:empty"},
                      {type: "ametrin_structures:empty", weight: 2}]}},
@@ -120,6 +121,7 @@ class StructureCheckTest {
                      {type: "ametrin_structures:empty"}]}}]}
                 """);
         assertEquals(List.of(
+                "TEMPLATE test:empty_fixtures empty_fixture",
                 "TEMPLATE test:empty_fixtures empty_fixture",
                 "TEMPLATE test:empty_fixtures empty_fixture"), describe(check(server, modular(template))));
     }

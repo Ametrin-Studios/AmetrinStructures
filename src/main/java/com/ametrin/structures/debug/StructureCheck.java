@@ -188,8 +188,8 @@ public final class StructureCheck {
                 var at = Component.translatable(Keys.AT, block.pos().toShortString());
                 if (block.state().is(ASBlocks.FIXTURE.get())) {
                     var alternatives = nbt.read(FixtureBlockEntity.FIXTURES_KEY, WeightedFixture.LIST_CODEC, ops).orElseGet(List::of);
-                    // Post-processing is something a plain block in the template can't ask for.
-                    if (!nbt.getBooleanOr(FixtureBlockEntity.MARK_POST_PROCESSING_KEY, false) && alternatives.stream().allMatch(alternative -> alternative.fixture() instanceof EmptyFixture)) {
+                    var marksPostProcessing = !alternatives.isEmpty() && nbt.getBooleanOr(FixtureBlockEntity.MARK_POST_PROCESSING_KEY, false);
+                    if (!marksPostProcessing && alternatives.stream().allMatch(alternative -> alternative.fixture() instanceof EmptyFixture)) {
                         problem(Problem.Subject.TEMPLATE, id, Keys.EMPTY_FIXTURE, at);
                     }
                     alternatives.forEach(alternative -> checkFixture(Problem.Subject.TEMPLATE, id, at, alternative));

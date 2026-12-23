@@ -1,5 +1,10 @@
 ## 0.4.3-beta
 - `/ametrin structures check` now flags empty fixtures
+- fix `RemoveUnsupportedProcessor` removing supported sides on rotated or mirrored pieces and at chunk borders
+- fix backtracking jigsaw layouts sometimes deciding a jigsaw twice
+- fix the fixture screen cutting off values longer than 512 characters
+- invalid `becomes` text in the fixture screen keeps the saved state instead of clearing it
+- only operators in creative mode can place fixtures
 
 ## 0.4.2-beta
 - defer fixture loot rolls until after the chunk finished generating

@@ -77,14 +77,6 @@ public class FoamBlock extends Block {
         return InteractionResult.SUCCESS;
     }
 
-    @Override
-    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide() && !player.getAbilities().instabuild) {
-            dissolve(level, pos);
-        }
-        return super.playerWillDestroy(level, pos, state, player);
-    }
-
     public static void fillOpening(BreakBlockEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level)
                 || !event.getPlayer().getAbilities().instabuild
