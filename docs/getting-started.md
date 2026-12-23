@@ -74,10 +74,10 @@ The beam shows the status, and the link's screen has the actions for it:
 
 - Pushing writes to `src/main/resources`, or the folders from the property above. Commit it from there.
 - The beam updates when the link's chunk loads, up to about 10 seconds after blocks in the build change, after `/reload` and when you open the link. Changed entities don't update it by themselves.
-- To also update it when the templates in the resources change, like after a git pull, turn on `watch_templates` in `config/ametrin_structures-local.toml` and reopen the world.
+- To also update it when the templates in the resources change, like after a git pull, turn on `watch_templates` in the same file and reopen the world.
 - If checking big builds causes lag while you edit them, turn off `check_links_on_chunk_save` in the same file. Block changes then only show at the other times above.
 - While you look at the link or hold one, the blocks that differ from the resources are outlined.
-- When a pull replaces your build, or a push replaces a version you didn't have, the replaced version is saved in the world. A structure block can load it by the name shown in chat.
+- When a pull replaces your build, or a push replaces a version you didn't have, the replaced version is saved in the world. A structure block can load it by the name shown in chat. Only the last two are kept per template, which you can change with `template_backups` in `config/ametrin_structures-local.toml`. 0 turns backups off. To keep one for longer, rename its file in `<world>/generated/ametrin_structures_backup/`.
 - Pushes and pulls apply to the running game until the next `/reload`. After that it uses the built resources again, so rebuild them first.
 - Without a development environment, or for a namespace your resources have no `data` folder for, links compare with the installed mods and datapacks. Everything except pushing works. "Save to world" writes the build to `<world>/generated/` instead, so a builder can send the file to someone who has the project.
 - Turn off "Linked" for builds that should stay private, like older versions and experiments.

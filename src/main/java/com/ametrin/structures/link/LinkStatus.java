@@ -32,13 +32,14 @@ public enum LinkStatus implements StringRepresentable {
         return color;
     }
 
-    /// @param base     what the build and the resources last agreed on, null when they never did
-    /// @param resource null when the resources don't have the template
-    static LinkStatus of(@Nullable TemplateContent base, TemplateContent build, @Nullable TemplateContent resource) {
+    /// @param base       what the build and the resources last agreed on, null when they never did
+    /// @param resource   null when the resources don't have the template
+    /// @param difference between the build and the resource
+    static LinkStatus of(@Nullable TemplateContent base, TemplateContent build, @Nullable TemplateContent resource, TemplateDifference difference) {
         if (resource == null) {
             return base == null ? NEW : REMOVED;
         }
-        if (build.matches(resource)) {
+        if (difference.isEmpty()) {
             return UP_TO_DATE;
         }
         if (base == null) {

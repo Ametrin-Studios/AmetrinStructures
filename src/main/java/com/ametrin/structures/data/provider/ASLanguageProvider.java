@@ -43,6 +43,8 @@ public class ASLanguageProvider extends LanguageProvider {
         add(ASConfig.WATCH_TEMPLATES_KEY + ".tooltip", "Checks template links when a template in the project's resources changes, for example after a git pull. Only does something in a development environment.");
         add(ASConfig.CHECK_LINKS_ON_CHUNK_SAVE_KEY, "Check Links on Chunk Save");
         add(ASConfig.CHECK_LINKS_ON_CHUNK_SAVE_KEY + ".tooltip", "Checks a template link when a chunk of its build is saved, which happens shortly after a block changes. Turn this off if big builds cause lag while you edit them.");
+        add(ASConfig.TEMPLATE_BACKUPS_KEY, "Template Backups");
+        add(ASConfig.TEMPLATE_BACKUPS_KEY + ".tooltip", "How many replaced versions of each template to keep in the world when template links push, pull or save. 0 turns backups off, so replaced versions are lost.");
         reports();
         lootStats();
         pieces();
@@ -283,13 +285,13 @@ public class ASLanguageProvider extends LanguageProvider {
         add(TemplateLinkScreen.Keys.SAVE_TO_WORLD, "Save to world");
         add(TemplateLinkScreen.Keys.SAVE_TO_WORLD_TOOLTIP, "Saves your build in the world folder, like a structure block. Send the file to someone with the project to add it to the resources.");
         add(TemplateLinkScreen.Keys.USE_MINE, "Use mine");
-        add(TemplateLinkScreen.Keys.USE_MINE_TOOLTIP, "Replaces the template in the resources with your build. The replaced version is backed up in this world.");
+        add(TemplateLinkScreen.Keys.USE_MINE_TOOLTIP, "Replaces the template in the resources with your build. The replaced version is backed up in this world, unless backups are turned off.");
         add(TemplateLinkScreen.Keys.ADD_AGAIN, "Add again");
         add(TemplateLinkScreen.Keys.ADD_AGAIN_TOOLTIP, "Writes your build to the resources, although someone removed or renamed the template");
         add(TemplateLinkScreen.Keys.PULL, "Pull");
         add(TemplateLinkScreen.Keys.REVERT, "Revert");
         add(TemplateLinkScreen.Keys.USE_THEIRS, "Use theirs");
-        add(TemplateLinkScreen.Keys.REPLACE_TOOLTIP, "Replaces your build with the template from the resources. Your build is backed up in this world.");
+        add(TemplateLinkScreen.Keys.REPLACE_TOOLTIP, "Replaces your build with the template from the resources. Your build is backed up in this world, unless backups are turned off.");
         add(TemplateLinkScreen.Keys.MOVE_SAVED_COPY, "Move saved copy");
         add(TemplateLinkScreen.Keys.MOVE_SAVED_COPY_TOOLTIP, "Moves the world's saved copy to the backups, so the game loads the template from the resources");
         add(TemplateLinkScreen.Keys.status(LinkStatus.UP_TO_DATE), "Up to date");

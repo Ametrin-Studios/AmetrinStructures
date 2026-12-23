@@ -1,6 +1,5 @@
 package com.ametrin.structures.link;
 
-import com.ametrin.structures.debug.ExportTemplatesCommand;
 import com.ametrin.structures.registry.ASBlockEntities;
 import com.ametrin.structures.util.ASLog;
 import com.mojang.serialization.Codec;
@@ -10,8 +9,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
@@ -34,14 +31,11 @@ import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.fml.loading.FMLEnvironment;
 import org.jspecify.annotations.Nullable;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -68,10 +62,6 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
         private Keys() {}
     }
 
-    /// Where replaced templates are kept in the world's saved templates, so a structure block can load them.
-    public static final String BACKUP_NAMESPACE = "ametrin_structures_backup";
-    private static final DateTimeFormatter BACKUP_NAME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss-SSS");
-
     private static final String TEMPLATE_KEY = "template";
     private static final String OFFSET_KEY = "offset";
     private static final String SIZE_KEY = "size";
@@ -83,9 +73,17 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
 
     record Result(boolean success, Component message) {}
 
+    /// @param build null when it wasn't compared
+    private record Check(LinkReport report, @Nullable TemplateContent build) {
+        static Check problem(Component problem) {
+            return new Check(LinkReport.problem(problem), null);
+        }
+    }
+
     /// @param source where it was read from
     /// @param stamp  changes when the source does
-    private record Loaded(Object source, Object stamp, CompoundTag tag, TemplateContent content) {}
+    /// @param data   compressed, because the uncompressed template takes much more memory
+    private record Loaded(Object source, Object stamp, byte[] data, TemplateContent content) {}
 
     private String template = "";
     private BlockPos offset = BlockPos.ZERO.above();
@@ -169,30 +167,33 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
     }
 
     /// Compares the build, the base and the resources, and tells clients the result.
-    void check(ServerLevel level, TemplateResources resources) {
+    ///
+    /// @return the build, or null when it wasn't compared
+    @Nullable TemplateContent check(ServerLevel level, TemplateResources resources) {
         checked = isLoaded(level, size);
-        LinkReport updated;
+        Check result;
         try {
-            updated = createReport(level, resources);
+            result = compare(level, resources);
         } catch (IOException | RuntimeException exception) {
-            updated = LinkReport.problem(Component.translatable(Keys.FAILED, exception.toString()));
+            result = Check.problem(Component.translatable(Keys.FAILED, exception.toString()));
         }
-        if (!updated.equals(report)) {
-            report = updated;
+        if (!result.report().equals(report)) {
+            report = result.report();
             sync();
         }
+        return result.build();
     }
 
-    private LinkReport createReport(ServerLevel level, TemplateResources resources) throws IOException {
+    private Check compare(ServerLevel level, TemplateResources resources) throws IOException {
         if (!isLinked()) {
-            return LinkReport.NONE;
+            return new Check(LinkReport.NONE, null);
         }
         if (template.isBlank()) {
-            return LinkReport.problem(Component.translatable(Keys.NO_TEMPLATE));
+            return Check.problem(Component.translatable(Keys.NO_TEMPLATE));
         }
         var id = Identifier.tryParse(template);
         if (id == null) {
-            return LinkReport.problem(Component.translatable(Keys.INVALID_TEMPLATE, template));
+            return Check.problem(Component.translatable(Keys.INVALID_TEMPLATE, template));
         }
 
         var file = resources.file(id);
@@ -202,39 +203,40 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
             loadFromPacks(level, id);
         }
         var readOnly = readOnlyReason(resources, id);
-        var hidden = Files.isRegularFile(savedCopy(level, id));
+        var hidden = Files.isRegularFile(TemplateResources.savedCopy(level, id));
         if (resource != null && resource.content().hasEntities() && !includeEntities) {
             // Otherwise the next push would remove them.
             includeEntities = true;
             changed();
         }
-        var none = new TemplateDifference(false, List.of(), 0);
         if (TemplateContent.isEmpty(size)) {
-            return resource == null ? LinkReport.problem(Component.translatable(Keys.NO_SIZE)) : LinkReport.of(LinkStatus.OUTDATED, none, hidden, readOnly);
+            return resource == null ? Check.problem(Component.translatable(Keys.NO_SIZE)) : new Check(LinkReport.of(LinkStatus.OUTDATED, TemplateDifference.NONE, hidden, readOnly), null);
         }
         if (!isLoaded(level, size)) {
-            return LinkReport.problem(Component.translatable(Keys.NOT_LOADED));
+            return Check.problem(Component.translatable(Keys.NOT_LOADED));
         }
-        var build = capture(level);
-        var status = LinkStatus.of(base(level), build, resource == null ? null : resource.content());
+        var build = TemplateContent.capture(level, corner(), size, includeEntities);
+        var content = resource == null ? null : resource.content();
+        var difference = content == null ? TemplateDifference.NONE : build.compare(content);
+        var status = LinkStatus.of(base(level), build, content, difference);
         if (status == LinkStatus.UP_TO_DATE && resource != null && (baseContent == null || !baseContent.matches(resource.content()))) {
-            setBase(resource.tag());
+            setBase(resource.data());
         }
-        return LinkReport.of(status, resource == null ? none : build.compare(resource.content()), hidden, readOnly);
+        return new Check(LinkReport.of(status, difference, hidden, readOnly), build);
     }
 
     /// Does nothing when the template or the status isn't the one the player saw.
     Result run(ServerLevel level, TemplateResources resources, LinkAction action, String expectedTemplate, LinkStatus expected) {
-        check(level, resources);
+        var build = check(level, resources);
         if (!template.equals(expectedTemplate) || !report.status().equals(Optional.of(expected))) {
             return new Result(false, Component.translatable(Keys.CHANGED));
         }
         var id = Identifier.parse(template);
         try {
             var result = switch (action) {
-                case PUSH -> push(level, resources, id, expected);
-                case SAVE_TO_WORLD -> saveToWorld(level, id);
-                case PULL -> pull(level, id, expected);
+                case PUSH -> push(level, resources, id, expected, build);
+                case SAVE_TO_WORLD -> saveToWorld(level, id, build);
+                case PULL -> pull(level, id, expected, build);
                 case MOVE_SAVED_COPY -> moveSavedCopy(level, id);
             };
             check(level, resources);
@@ -245,48 +247,48 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
         }
     }
 
-    private Result push(ServerLevel level, TemplateResources resources, Identifier id, LinkStatus status) throws IOException {
+    private Result push(ServerLevel level, TemplateResources resources, Identifier id, LinkStatus status, @Nullable TemplateContent build) throws IOException {
         if (report.readOnly().isPresent()) {
             return new Result(false, report.readOnly().get());
         }
-        if (status == LinkStatus.UP_TO_DATE || status == LinkStatus.OUTDATED) {
+        if (build == null || status == LinkStatus.UP_TO_DATE || status == LinkStatus.OUTDATED) {
             return new Result(false, Component.translatable(Keys.CHANGED));
         }
         var message = Component.translatable(Keys.PUSHED, id.toString());
         if (status == LinkStatus.CONFLICTED && resource != null) {
-            message.append(Component.translatable(Keys.BACKUP, backUp(level, id, resource.tag())));
+            TemplateBackups.add(level, id, resource.data()).ifPresent(backup -> message.append(Component.translatable(Keys.BACKUP, backup)));
         }
-        var tag = capture(level).save();
-        TemplateResources.write(resources.file(id).orElseThrow(), tag);
+        var tag = build.save();
+        var data = TemplateResources.compress(tag);
+        TemplateResources.write(resources.file(id).orElseThrow(), data);
         // Read again even if the file's stamp is the same.
         resource = null;
-        setBase(tag);
+        setBase(data);
         useInGame(level, id, tag);
         return new Result(true, message);
     }
 
     // The base stays, since the resources don't have this version yet.
-    private Result saveToWorld(ServerLevel level, Identifier id) throws IOException {
-        if (TemplateContent.isEmpty(size)) {
+    private Result saveToWorld(ServerLevel level, Identifier id, @Nullable TemplateContent build) throws IOException {
+        if (build == null) {
             return new Result(false, Component.translatable(Keys.NO_SIZE));
         }
-        var build = capture(level);
-        var file = savedCopy(level, id);
+        var file = TemplateResources.savedCopy(level, id);
         var world = level.getServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
         var message = Component.translatable(Keys.SAVED, id.toString(), world.relativize(file.toAbsolutePath().normalize()).toString());
         if (Files.isRegularFile(file)) {
-            var replaced = TemplateResources.read(file);
-            if (!TemplateContent.read(level, replaced).matches(build)) {
-                message.append(Component.translatable(Keys.BACKUP, backUp(level, id, replaced)));
+            var replaced = Files.readAllBytes(file);
+            if (!TemplateContent.read(level, TemplateResources.decompress(replaced)).matches(build)) {
+                TemplateBackups.add(level, id, replaced).ifPresent(backup -> message.append(Component.translatable(Keys.BACKUP, backup)));
             }
         }
         var tag = build.save();
-        TemplateResources.write(file, tag);
+        TemplateResources.write(file, TemplateResources.compress(tag));
         useInGame(level, id, tag);
         return new Result(true, message);
     }
 
-    private Result pull(ServerLevel level, Identifier id, LinkStatus status) throws IOException {
+    private Result pull(ServerLevel level, Identifier id, LinkStatus status, @Nullable TemplateContent build) throws IOException {
         if (status == LinkStatus.UP_TO_DATE || resource == null) {
             return new Result(false, Component.translatable(Keys.CHANGED));
         }
@@ -301,26 +303,26 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
         }
         var message = Component.translatable(Keys.PULLED, id.toString());
         // Even an outdated build can be the only copy, for example when a push was reverted before it was committed.
-        if (!TemplateContent.isEmpty(size)) {
-            message.append(Component.translatable(Keys.BACKUP, backUp(level, id, capture(level).save())));
+        if (build != null) {
+            TemplateBackups.add(level, id, TemplateResources.compress(build.save())).ifPresent(backup -> message.append(Component.translatable(Keys.BACKUP, backup)));
         }
         content.place(level, corner(), size, includeEntities);
         size = content.size();
-        setBase(resource.tag());
+        setBase(resource.data());
         changed();
-        useInGame(level, id, resource.tag());
+        useInGame(level, id, TemplateResources.decompress(resource.data()));
         return new Result(true, message);
     }
 
     private Result moveSavedCopy(ServerLevel level, Identifier id) throws IOException {
-        var saved = savedCopy(level, id);
+        var saved = TemplateResources.savedCopy(level, id);
         if (!Files.isRegularFile(saved)) {
             return new Result(false, Component.translatable(Keys.CHANGED));
         }
-        var backup = backUp(level, id, TemplateResources.read(saved));
+        var backup = TemplateBackups.addAlways(level, id, Files.readAllBytes(saved));
         Files.delete(saved);
         if (resource != null) {
-            useInGame(level, id, resource.tag());
+            useInGame(level, id, TemplateResources.decompress(resource.data()));
         } else {
             level.getStructureTemplateManager().remove(id);
         }
@@ -332,21 +334,6 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
         var templates = level.getStructureTemplateManager();
         templates.remove(id);
         templates.getOrCreate(id).load(level.registryAccess().lookupOrThrow(Registries.BLOCK), TemplateContent.upgrade(level, tag));
-    }
-
-    /// @return the backup's id
-    private static String backUp(ServerLevel level, Identifier id, CompoundTag tag) throws IOException {
-        var backup = Identifier.fromNamespaceAndPath(BACKUP_NAMESPACE, id.getNamespace() + "/" + id.getPath() + "/" + LocalDateTime.now().format(BACKUP_NAME));
-        TemplateResources.write(savedCopy(level, backup), tag);
-        return backup.toString();
-    }
-
-    private static Path savedCopy(ServerLevel level, Identifier id) {
-        return level.getStructureTemplateManager().worldTemplates().createAndValidatePathToStructure(id, StructureTemplateManager.WORLD_STRUCTURE_LISTER);
-    }
-
-    private TemplateContent capture(ServerLevel level) {
-        return TemplateContent.capture(level, corner(), size, includeEntities);
     }
 
     private BlockPos corner() {
@@ -363,7 +350,7 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
 
     private static Optional<Component> readOnlyReason(TemplateResources resources, Identifier id) {
         if (resources.roots().isEmpty()) {
-            return Optional.of(FMLEnvironment.isProduction() ? Component.translatable(Keys.NO_PROJECT) : Component.translatable(Keys.NO_FOLDERS, ExportTemplatesCommand.SOURCES_PROPERTY));
+            return Optional.of(FMLEnvironment.isProduction() ? Component.translatable(Keys.NO_PROJECT) : Component.translatable(Keys.NO_FOLDERS, TemplateResources.SOURCES_PROPERTY));
         }
         return resources.file(id).isPresent() ? Optional.empty() : Optional.of(Component.translatable(Keys.NO_NAMESPACE, id.getNamespace()));
     }
@@ -378,8 +365,8 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
         var file = manager.getResource(StructureTemplateManager.WORLD_STRUCTURE_LISTER.idToFile(id));
         if (file.isPresent()) {
             try (var input = file.get().open()) {
-                var tag = NbtIo.readCompressed(input, NbtAccounter.unlimitedHeap());
-                resource = new Loaded(id, manager, tag, TemplateContent.read(level, tag));
+                var data = input.readAllBytes();
+                resource = new Loaded(id, manager, data, TemplateContent.read(level, TemplateResources.decompress(data)));
             }
         }
     }
@@ -390,22 +377,20 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
             resource = null;
         } else if (resource == null || !resource.source().equals(file) || !resource.stamp().equals(stamp.get())) {
             resource = null;
-            var tag = TemplateResources.read(file);
-            resource = new Loaded(file, stamp.get(), tag, TemplateContent.read(level, tag));
+            var data = Files.readAllBytes(file);
+            resource = new Loaded(file, stamp.get(), data, TemplateContent.read(level, TemplateResources.decompress(data)));
         }
     }
 
     private @Nullable TemplateContent base(ServerLevel level) throws IOException {
         if (baseContent == null && base != null) {
-            baseContent = TemplateContent.read(level, NbtIo.readCompressed(new ByteArrayInputStream(base), NbtAccounter.unlimitedHeap()));
+            baseContent = resource != null && Arrays.equals(base, resource.data()) ? resource.content() : TemplateContent.read(level, TemplateResources.decompress(base));
         }
         return baseContent;
     }
 
-    private void setBase(CompoundTag template) throws IOException {
-        var compressed = new ByteArrayOutputStream();
-        NbtIo.writeCompressed(template, compressed);
-        base = compressed.toByteArray();
+    private void setBase(byte[] data) {
+        base = data;
         baseContent = null;
         setChanged();
     }

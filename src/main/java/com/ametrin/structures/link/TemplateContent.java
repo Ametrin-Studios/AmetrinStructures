@@ -3,13 +3,13 @@ package com.ametrin.structures.link;
 import com.ametrin.structures.fixture.LegacyFixtureData;
 import com.ametrin.structures.registry.ASBlocks;
 import com.ametrin.structures.util.ASLog;
+import com.ametrin.structures.util.TemplateVersion;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.ProblemReporter;
@@ -37,8 +37,6 @@ import java.util.*;
 ///
 /// Two contents match when placing one and capturing it again gives the other, so data that differs in every placed copy is ignored.
 final class TemplateContent {
-    // What the game assumes for templates without a data version, see TemplateSource.
-    private static final int UNVERSIONED = 500;
     private static final int UPDATE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
     // Positions relative to the corner lose some precision, depending on where the build is.
     private static final double POSITION_TOLERANCE = 1.0 / 64;
@@ -91,8 +89,7 @@ final class TemplateContent {
     }
 
     static CompoundTag upgrade(ServerLevel level, CompoundTag saved) {
-        int version = NbtUtils.getDataVersion(saved, UNVERSIONED);
-        var tag = DataFixTypes.STRUCTURE.updateToCurrentVersion(level.getServer().getFixerUpper(), saved.copy(), version);
+        var tag = DataFixTypes.STRUCTURE.updateToCurrentVersion(level.getServer().getFixerUpper(), saved.copy(), TemplateVersion.of(saved));
         LegacyFixtureData.updateTemplate(tag);
         return tag;
     }
@@ -110,7 +107,7 @@ final class TemplateContent {
     }
 
     boolean matches(TemplateContent other) {
-        return size().equals(other.size()) && blocks.equals(other.blocks) && unmatchedEntities(other) == 0;
+        return compare(other).isEmpty();
     }
 
     TemplateDifference compare(TemplateContent other) {

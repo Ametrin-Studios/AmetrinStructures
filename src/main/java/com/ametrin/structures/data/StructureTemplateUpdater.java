@@ -2,6 +2,7 @@ package com.ametrin.structures.data;
 
 import com.ametrin.structures.fixture.LegacyFixtureData;
 import com.ametrin.structures.util.ASLog;
+import com.ametrin.structures.util.TemplateVersion;
 import com.google.common.hash.Hashing;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -10,7 +11,6 @@ import net.minecraft.data.DataProvider;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.util.Util;
 import net.minecraft.util.datafix.DataFixTypes;
@@ -44,8 +44,6 @@ import java.util.stream.Stream;
 public final class StructureTemplateUpdater implements DataProvider {
     private static final String TEMPLATES = "structure";
     private static final String EXTENSION = ".nbt";
-    // What the game assumes for templates without a data version, see TemplateSource.
-    private static final int UNVERSIONED = 500;
 
     private final List<Path> sources;
 
@@ -93,7 +91,7 @@ public final class StructureTemplateUpdater implements DataProvider {
     private static void update(Path file, CachedOutput output) {
         try {
             var tag = NbtIo.readCompressed(file, NbtAccounter.unlimitedHeap());
-            int version = NbtUtils.getDataVersion(tag, UNVERSIONED);
+            int version = TemplateVersion.of(tag);
             boolean outdated = version < SharedConstants.getCurrentVersion().dataVersion().version();
             var updated = outdated ? update(tag, version) : tag;
             // The data version doesn't cover the markers: a template stamped as current can still hold their old form.

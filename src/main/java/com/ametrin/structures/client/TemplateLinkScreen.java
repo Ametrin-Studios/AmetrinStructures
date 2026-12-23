@@ -149,7 +149,7 @@ public class TemplateLinkScreen extends Screen {
             template = value;
             nameBox.setTextColor(isTemplateValid() ? EditBox.DEFAULT_TEXT_COLOR : INVALID_COLOR);
         });
-        completions.attach(nameBox, Completer.filtering(() -> RegistryKeyCache.get(ASPayloads.RequestRegistryKeys.STRUCTURE_TEMPLATES).stream().map(Identifier::toString).toList()));
+        completions.attach(nameBox, Completer.filtering(() -> RegistryKeyCache.get(ASPayloads.RequestRegistryKeys.STRUCTURE_TEMPLATES).stream().filter(id -> !id.getNamespace().equals(TemplateBackups.NAMESPACE)).map(Identifier::toString).toList()));
         addRenderableWidget(nameBox);
 
         int half = (WIDTH - 2 * GAP) / 2;

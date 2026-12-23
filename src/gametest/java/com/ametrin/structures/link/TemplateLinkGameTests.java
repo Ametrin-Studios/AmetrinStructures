@@ -1,5 +1,6 @@
 package com.ametrin.structures.link;
 
+import com.ametrin.structures.ASConfig;
 import com.ametrin.structures.fixture.*;
 import com.ametrin.structures.foam.FoamBlock;
 import com.ametrin.structures.registry.ASBlocks;
@@ -9,8 +10,6 @@ import net.minecraft.core.FrontAndTop;
 import net.minecraft.core.Vec3i;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtAccounter;
-import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -42,9 +41,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.level.ChunkDataEvent;
 import org.apache.commons.io.FileUtils;
+import org.jspecify.annotations.Nullable;
 
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -268,16 +266,20 @@ public final class TemplateLinkGameTests {
         var stone = capture(helper);
         helper.setBlock(CORNER, Blocks.DIRT);
         var dirt = capture(helper);
-        helper.assertValueEqual(LinkStatus.of(empty, empty, empty), LinkStatus.UP_TO_DATE, "status");
-        helper.assertValueEqual(LinkStatus.of(empty, stone, empty), LinkStatus.EDITED, "status");
-        helper.assertValueEqual(LinkStatus.of(empty, empty, stone), LinkStatus.OUTDATED, "status");
-        helper.assertValueEqual(LinkStatus.of(empty, stone, dirt), LinkStatus.CONFLICTED, "status");
+        helper.assertValueEqual(statusOf(empty, empty, empty), LinkStatus.UP_TO_DATE, "status");
+        helper.assertValueEqual(statusOf(empty, stone, empty), LinkStatus.EDITED, "status");
+        helper.assertValueEqual(statusOf(empty, empty, stone), LinkStatus.OUTDATED, "status");
+        helper.assertValueEqual(statusOf(empty, stone, dirt), LinkStatus.CONFLICTED, "status");
         // Both made the same change.
-        helper.assertValueEqual(LinkStatus.of(empty, stone, stone), LinkStatus.UP_TO_DATE, "status");
-        helper.assertValueEqual(LinkStatus.of(null, stone, dirt), LinkStatus.CONFLICTED, "status");
-        helper.assertValueEqual(LinkStatus.of(null, stone, null), LinkStatus.NEW, "status");
-        helper.assertValueEqual(LinkStatus.of(empty, empty, null), LinkStatus.REMOVED, "status");
+        helper.assertValueEqual(statusOf(empty, stone, stone), LinkStatus.UP_TO_DATE, "status");
+        helper.assertValueEqual(statusOf(null, stone, dirt), LinkStatus.CONFLICTED, "status");
+        helper.assertValueEqual(statusOf(null, stone, null), LinkStatus.NEW, "status");
+        helper.assertValueEqual(statusOf(empty, empty, null), LinkStatus.REMOVED, "status");
         helper.succeed();
+    }
+
+    private static LinkStatus statusOf(@Nullable TemplateContent base, TemplateContent build, @Nullable TemplateContent resource) {
+        return LinkStatus.of(base, build, resource, resource == null ? TemplateDifference.NONE : build.compare(resource));
     }
 
     private static void pushAndPull(GameTestHelper helper) {
@@ -289,7 +291,7 @@ public final class TemplateLinkGameTests {
             expectStatus(helper, link, resources, LinkStatus.NEW);
             helper.assertTrue(link.run(level, resources, LinkAction.PUSH, link.settings().template(), LinkStatus.NEW).success(), "couldn't push");
             expectStatus(helper, link, resources, LinkStatus.UP_TO_DATE);
-            var pushed = TemplateResources.read(file);
+            var pushed = read(file);
             helper.assertTrue(TemplateContent.read(level, pushed).matches(capture(helper)), "something else was pushed");
 
             helper.setBlock(CORNER, Blocks.DIRT);
@@ -309,12 +311,12 @@ public final class TemplateLinkGameTests {
             // Another template can have the same status.
             var other = LINKED.withSuffix("_other");
             var otherFile = resources.file(other).orElseThrow();
-            TemplateResources.write(otherFile, pushed);
+            TemplateResources.write(otherFile, TemplateResources.compress(pushed));
             var settings = link.settings();
             link.configure(new LinkSettings(true, other.toString(), settings.offset(), settings.size(), settings.includeEntities()));
             expectStatus(helper, link, resources, LinkStatus.CONFLICTED);
             helper.assertFalse(link.run(level, resources, LinkAction.PUSH, LINKED.toString(), LinkStatus.CONFLICTED).success(), "pushed over a template the player didn't see");
-            helper.assertValueEqual(TemplateResources.read(otherFile), pushed, "the other template");
+            helper.assertValueEqual(read(otherFile), pushed, "the other template");
             link.configure(settings);
 
             helper.assertTrue(link.run(level, resources, LinkAction.PULL, link.settings().template(), LinkStatus.CONFLICTED).success(), "couldn't pull");
@@ -339,6 +341,14 @@ public final class TemplateLinkGameTests {
             helper.assertBlockPresent(Blocks.STONE, CORNER);
             // The resources may have gone back to an older version, so the build can be the only copy.
             helper.assertValueEqual(backups(level, LINKED).size(), 2, "backups");
+
+            helper.setBlock(CORNER, Blocks.EMERALD_BLOCK);
+            expectStatus(helper, link, resources, LinkStatus.EDITED);
+            helper.assertTrue(link.run(level, resources, LinkAction.PULL, link.settings().template(), LinkStatus.EDITED).success(), "couldn't revert");
+            var kept = backups(level, LINKED);
+            helper.assertValueEqual(kept.size(), 2, "backups after another one");
+            helper.assertFalse(kept.contains(backups.getFirst()), "the oldest backup is still there");
+            helper.assertTrue(kept.stream().anyMatch(id -> savedBlocks(level, id, Blocks.EMERALD_BLOCK) == 1), "the newest backup is missing");
 
             Files.delete(file);
             expectStatus(helper, link, resources, LinkStatus.REMOVED);
@@ -382,7 +392,18 @@ public final class TemplateLinkGameTests {
         helper.assertValueEqual(savedBlocks(level, id, Blocks.DIRT), 1, "saved dirt blocks");
         helper.assertValueEqual(backups(level, id).size(), 1, "backups");
 
-        helper.assertTrue(link.run(level, resources, LinkAction.MOVE_SAVED_COPY, link.settings().template(), LinkStatus.NEW).success(), "couldn't move the saved copy");
+        int limit = ASConfig.TEMPLATE_BACKUPS.getAsInt();
+        ASConfig.TEMPLATE_BACKUPS.set(0);
+        try {
+            helper.setBlock(CORNER, Blocks.STONE);
+            helper.assertTrue(link.run(level, resources, LinkAction.SAVE_TO_WORLD, link.settings().template(), LinkStatus.NEW).success(), "couldn't save without a backup");
+            helper.assertValueEqual(backups(level, id).size(), 1, "backups while turned off");
+            // The saved copy may be the only one, so moving it never deletes it.
+            helper.assertTrue(link.run(level, resources, LinkAction.MOVE_SAVED_COPY, link.settings().template(), LinkStatus.NEW).success(), "couldn't move the saved copy");
+            helper.assertTrue(backups(level, id).stream().anyMatch(backup -> savedBlocks(level, backup, Blocks.STONE) == 1), "the saved copy is gone");
+        } finally {
+            ASConfig.TEMPLATE_BACKUPS.set(limit);
+        }
         helper.assertTrue(level.getStructureTemplateManager().get(id).isEmpty(), "the game still uses the moved copy");
         helper.succeed();
     }
@@ -444,7 +465,7 @@ public final class TemplateLinkGameTests {
 
     private static List<Identifier> backups(ServerLevel level, Identifier id) {
         return level.getStructureTemplateManager().listTemplates()
-                .filter(backup -> backup.getNamespace().equals(TemplateLinkBlockEntity.BACKUP_NAMESPACE) && backup.getPath().startsWith(id.getNamespace() + "/" + id.getPath() + "/"))
+                .filter(backup -> backup.getNamespace().equals(TemplateBackups.NAMESPACE) && backup.getPath().startsWith(id.getNamespace() + "/" + id.getPath() + "/"))
                 .toList();
     }
 
@@ -507,10 +528,14 @@ public final class TemplateLinkGameTests {
         helper.assertValueEqual(link.report().status(), Optional.of(status), "status, problem " + link.report().problem());
     }
 
+    private static CompoundTag read(Path file) throws IOException {
+        return TemplateResources.decompress(Files.readAllBytes(file));
+    }
+
     // Tests change the file faster than its time does.
     private static void overwrite(Path file, CompoundTag template) throws IOException {
         var time = Files.getLastModifiedTime(file).toMillis();
-        TemplateResources.write(file, template);
+        TemplateResources.write(file, TemplateResources.compress(template));
         Files.setLastModifiedTime(file, FileTime.fromMillis(time + 1000));
     }
 
@@ -550,7 +575,7 @@ public final class TemplateLinkGameTests {
     /// Writes the content to a file's bytes, places what they hold over the current build and expects the same content right after and some ticks later.
     private static void replaceAndExpectNoChange(GameTestHelper helper, TemplateContent content, Runnable check) {
         var read = TemplateContent.read(helper.getLevel(), throughFile(content));
-        var none = new TemplateDifference(false, List.of(), 0);
+        var none = TemplateDifference.NONE;
         helper.assertValueEqual(read.compare(content), none, "difference after saving");
         read.place(helper.getLevel(), helper.absolutePos(CORNER), SIZE, true);
         helper.assertValueEqual(capture(helper).compare(content), none, "difference after placing");
@@ -563,9 +588,7 @@ public final class TemplateLinkGameTests {
 
     private static CompoundTag throughFile(TemplateContent content) {
         try {
-            var bytes = new ByteArrayOutputStream();
-            NbtIo.writeCompressed(content.save(), bytes);
-            return NbtIo.readCompressed(new ByteArrayInputStream(bytes.toByteArray()), NbtAccounter.unlimitedHeap());
+            return TemplateResources.decompress(TemplateResources.compress(content.save()));
         } catch (IOException exception) {
             throw new UncheckedIOException(exception);
         }

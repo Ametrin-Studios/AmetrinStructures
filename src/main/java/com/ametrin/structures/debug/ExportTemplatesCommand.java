@@ -1,6 +1,7 @@
 package com.ametrin.structures.debug;
 
-import com.ametrin.structures.link.TemplateLinkBlockEntity;
+import com.ametrin.structures.link.TemplateBackups;
+import com.ametrin.structures.link.TemplateResources;
 import com.ametrin.structures.util.ASLog;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -12,26 +13,21 @@ import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
-import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.fml.loading.FMLPaths;
 import org.jspecify.annotations.Nullable;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
-import java.util.stream.Stream;
 
 /// `/ametrin structures export_templates [namespace]` copies the templates structure blocks saved in this world into the project's resources at `data/<namespace>/structure/`.
 /// Only namespaces that already have a `data/<namespace>` folder in the resources are exported, so edited vanilla or other mods' templates stay out.
 ///
 /// Only exists in a development environment, because it writes into the project.
-/// The resources are `src/main/resources` next to the run folder, or the folders listed in the [#SOURCES_PROPERTY] system property, separated like a classpath.
+/// The resources are `src/main/resources` next to the run folder, or the folders listed in the [TemplateResources#SOURCES_PROPERTY] system property, separated like a classpath.
 public final class ExportTemplatesCommand {
     public static final class Keys {
         public static final String FAILED = "commands.ametrin_structures.export_templates.failed";
@@ -42,7 +38,6 @@ public final class ExportTemplatesCommand {
         private Keys() {}
     }
 
-    public static final String SOURCES_PROPERTY = "ametrin_structures.template_sources";
     private static final String TEMPLATES = "structure";
     private static final String EXTENSION = ".nbt";
 
@@ -56,7 +51,7 @@ public final class ExportTemplatesCommand {
 
     /// The command, or empty outside a development environment or without resource folders.
     static Optional<LiteralArgumentBuilder<CommandSourceStack>> exportTemplates() {
-        var roots = resourceRoots();
+        var roots = TemplateResources.project().roots();
         if (roots.isEmpty()) {
             return Optional.empty();
         }
@@ -65,19 +60,6 @@ public final class ExportTemplatesCommand {
                 .then(Commands.argument("namespace", StringArgumentType.word())
                         .suggests((context, builder) -> SharedSuggestionProvider.suggest(savedNamespaces(context.getSource().getServer()), builder))
                         .executes(context -> export(context.getSource(), roots, StringArgumentType.getString(context, "namespace")))));
-    }
-
-    /// The resource folders templates are exported to; empty outside a development environment.
-    public static List<Path> resourceRoots() {
-        if (FMLEnvironment.isProduction()) {
-            return List.of();
-        }
-        var declared = System.getProperty(SOURCES_PROPERTY);
-        Stream<Path> candidates = declared != null
-                ? Arrays.stream(declared.split(File.pathSeparator)).filter(path -> !path.isBlank()).map(Path::of)
-                // The standard project layout runs the game in `<project>/run`.
-                : Stream.ofNullable(FMLPaths.GAMEDIR.get().toAbsolutePath().getParent()).map(project -> project.resolve("src/main/resources"));
-        return candidates.filter(Files::isDirectory).toList();
     }
 
     /// What an export did.
@@ -168,7 +150,7 @@ public final class ExportTemplatesCommand {
             return List.of();
         }
         try (var namespaces = Files.list(saved)) {
-            return namespaces.filter(namespace -> Files.isDirectory(namespace.resolve(TEMPLATES)) && !namespace.endsWith(TemplateLinkBlockEntity.BACKUP_NAMESPACE))
+            return namespaces.filter(namespace -> Files.isDirectory(namespace.resolve(TEMPLATES)) && !namespace.endsWith(TemplateBackups.NAMESPACE))
                     .map(namespace -> namespace.getFileName().toString())
                     .sorted()
                     .toList();
