@@ -1,3 +1,6 @@
+## 0.4.3-beta
+- `/ametrin structures check` now flags empty fixtures
+
 ## 0.4.2-beta
 - defer fixture loot rolls until after the chunk finished generating
   - prevents a crash with mods that add loot modifiers to such loot tables

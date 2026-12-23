@@ -216,6 +216,7 @@ public class ASLanguageProvider extends LanguageProvider {
         add(StructureCheck.Keys.MISSING_LOOT_TABLE, "container %s names loot table %s, which doesn't exist");
         add(StructureCheck.Keys.UNREADABLE_FIXTURE, "fixture %s doesn't read: %s");
         add(StructureCheck.Keys.MISSING_REFERENCE, "fixture %s names %s %s, which doesn't exist");
+        add(StructureCheck.Keys.EMPTY_FIXTURE, "fixture %s has only empty alternatives");
         add(StructureCheck.Keys.FIXTURE_OFFSET, "fixture %s is offset %s, more than %s blocks along an axis, so it acts at the marker");
     }
 

@@ -10,6 +10,7 @@
   "commands.ametrin_structures.check.at": "at %s",
   "commands.ametrin_structures.check.clean": "Checked %s structures and %s templates: no problems found",
   "commands.ametrin_structures.check.empty_fallback": "pool %s falls back to %s, which is empty",
+  "commands.ametrin_structures.check.empty_fixture": "fixture %s has only empty alternatives",
   "commands.ametrin_structures.check.empty_pool": "jigsaw %s in %s names pool %s, which is empty",
   "commands.ametrin_structures.check.failed": "The structure check failed: %s",
   "commands.ametrin_structures.check.fixture_offset": "fixture %s is offset %s, more than %s blocks along an axis, so it acts at the marker",
