@@ -3,8 +3,8 @@
   "promos": {
     "26.3-latest": "0.4.2-beta",
     "26.3-recommended": "0.4.2-beta",
-    "26.1.2-latest": "0.4.2-beta",
-    "26.1.2-recommended": "0.4.2-beta",
+    "26.1.2-latest": "0.4.3-beta",
+    "26.1.2-recommended": "0.4.3-beta",
     "1.21.1-latest": "0.4.2-beta",
     "1.21.1-recommended": "0.4.2-beta"
   },
@@ -12,6 +12,7 @@
     "0.4.2-beta": "26.3 port"
   },
   "26.1.2": {
+    "0.4.3-beta": "new fixture textures and various fixes and tweaks",
     "0.4.2-beta": "crash fix",
     "0.4.1-beta": "lots of additions and changes",
     "0.3.0-beta": "lots of additions and changes",
