@@ -1,12 +1,12 @@
 {
   "parent": "minecraft:block/cube_directional",
   "textures": {
-    "down": "minecraft:block/jigsaw_side",
-    "east": "minecraft:block/jigsaw_side",
-    "north": "minecraft:block/structure_block",
-    "particle": "minecraft:block/structure_block",
-    "south": "minecraft:block/structure_block",
-    "up": "minecraft:block/jigsaw_side",
-    "west": "minecraft:block/jigsaw_side"
+    "down": "ametrin_structures:block/fixture_side",
+    "east": "ametrin_structures:block/fixture_side",
+    "north": "ametrin_structures:block/fixture_front",
+    "particle": "ametrin_structures:block/fixture_front",
+    "south": "ametrin_structures:block/fixture_back",
+    "up": "ametrin_structures:block/fixture_top",
+    "west": "ametrin_structures:block/fixture_side"
   }
 }
