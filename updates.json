@@ -1,12 +1,12 @@
 {
   "homepage": "https://www.curseforge.com/minecraft/mc-mods/ametrin-structures",
   "promos": {
-    "26.3-latest": "0.4.2-beta",
-    "26.3-recommended": "0.4.2-beta",
+    "26.3-latest": "0.5.0-beta",
+    "26.3-recommended": "0.5.0-beta",
     "26.1.2-latest": "0.4.3-beta",
     "26.1.2-recommended": "0.4.3-beta",
-    "1.21.1-latest": "0.4.2-beta",
-    "1.21.1-recommended": "0.4.2-beta"
+    "1.21.1-latest": "0.4.3-beta",
+    "1.21.1-recommended": "0.4.3-beta"
   },
   "26.3": {
     "0.4.2-beta": "26.3 port"
@@ -20,6 +20,7 @@
     "0.1.0-beta": "initial release"
   },
   "1.21.1": {
+    "0.4.3-beta": "new fixture textures and various fixes and tweaks",
     "0.4.2-beta": "crash fix",
     "0.4.1-beta": "1.21.1 backport"
   }

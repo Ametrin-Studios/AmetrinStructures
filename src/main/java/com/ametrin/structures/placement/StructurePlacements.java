@@ -12,10 +12,8 @@ import java.util.function.Predicate;
 public final class StructurePlacements {
     private StructurePlacements() {}
 
-    // TODO: this is 0 for every set named like its mod, so those line up across mods. Changing it moves structures in existing worlds. Hash the full id instead:
-    //  return (namespace + ":" + id).hashCode();
     public static int salt(String namespace, String id) {
-        return namespace.hashCode() ^ id.hashCode();
+        return 31 * namespace.hashCode() + id.hashCode();
     }
 
     public static boolean isTooCloseToCenter(int chunkX, int chunkZ, int minChunksFromCenter) {

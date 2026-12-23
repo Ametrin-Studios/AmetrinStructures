@@ -3,6 +3,7 @@
 
 ## 0.4.3-beta
 - new fixture textures
+- fix default placement salts. Set `.salt(...)` to keep your existing values.
 - client config to turn off the completions in structure block and jigsaw screens
 - `/ametrin structures check` now flags empty fixtures
 - fix `RemoveUnsupportedProcessor` removing supported sides on rotated or mirrored pieces
