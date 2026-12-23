@@ -2,7 +2,7 @@ package com.ametrin.structures.registry;
 
 import com.ametrin.structures.AmetrinStructures;
 import com.ametrin.structures.foam.FoamBlockItem;
-import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.GameMasterBlockItem;
 import net.minecraft.world.item.Item;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -14,5 +14,7 @@ public final class ASItems {
             properties -> new FoamBlockItem(ASBlocks.FOAM.get(), properties),
             Item.Properties::useBlockDescriptionPrefix);
 
-    public static final DeferredItem<BlockItem> FIXTURE = REGISTER.registerSimpleBlockItem(ASBlocks.FIXTURE);
+    public static final DeferredItem<GameMasterBlockItem> FIXTURE = REGISTER.registerItem("fixture",
+            properties -> new GameMasterBlockItem(ASBlocks.FIXTURE.get(), properties),
+            Item.Properties::useBlockDescriptionPrefix);
 }

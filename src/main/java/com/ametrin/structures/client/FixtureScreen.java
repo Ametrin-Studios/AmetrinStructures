@@ -32,6 +32,7 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.jspecify.annotations.Nullable;
@@ -101,6 +102,7 @@ public class FixtureScreen extends Screen {
     private boolean useGravity;
     private boolean markPostProcessing;
     private final double[] offset;
+    private final Optional<BlockState> savedBecomes;
     private String becomes;
 
     public static void open(FixtureBlockEntity marker) {
@@ -115,7 +117,8 @@ public class FixtureScreen extends Screen {
         this.useGravity = marker.useGravity();
         this.markPostProcessing = marker.markPostProcessing();
         this.offset = new double[]{marker.offset().x, marker.offset().y, marker.offset().z};
-        this.becomes = marker.declaredBecomes().map(BlockStateParser::serialize).orElse("");
+        this.savedBecomes = marker.declaredBecomes();
+        this.becomes = savedBecomes.map(BlockStateParser::serialize).orElse("");
         RegistryKeyCache.refresh();
         this.availableTypes = ASRegistries.FIXTURE_TYPES.keySet().stream()
                 .sorted(Comparator.comparing(Identifier::toString))
@@ -208,7 +211,6 @@ public class FixtureScreen extends Screen {
         list.addRow(new Row(chanceLabel, tooltip(Component.translatable(Keys.GENERATION_CHANCE_TOOLTIP)), chanceBox));
         var conditionsLabel = Component.translatable(Keys.CONDITIONS);
         var conditionsBox = editBox(controlWidth(), conditionsLabel, alternative.conditions);
-        conditionsBox.setMaxLength(Integer.MAX_VALUE);
         conditionsBox.setHint(Component.translatable(Keys.NONE).withStyle(EditBox.SEARCH_HINT_STYLE));
         onEdit(conditionsBox, value -> value.isBlank() || FixtureInput.parseConditions(registries(), value).isPresent(), value -> alternative.conditions = value);
         list.addRow(new Row(conditionsLabel, tooltip(Component.translatable(Keys.CONDITIONS_TOOLTIP)), conditionsBox));
@@ -440,7 +442,8 @@ public class FixtureScreen extends Screen {
                 graphics.disableScissor();
             }
         };
-        box.setMaxLength(512);
+        // Before the value, which is cut to the limit.
+        box.setMaxLength(Integer.MAX_VALUE);
         box.setValue(value);
         return box;
     }
@@ -532,7 +535,7 @@ public class FixtureScreen extends Screen {
                 useGravity,
                 markPostProcessing,
                 new Vec3(offset[0], offset[1], offset[2]),
-                FixtureInput.parseState(registries(), becomes)));
+                becomes.isBlank() ? Optional.empty() : FixtureInput.parseState(registries(), becomes).or(() -> savedBecomes)));
     }
 
     @Override

@@ -63,6 +63,7 @@ Checks every structure, or the ones in a namespace, for mistakes that would othe
 - conditional elements in vanilla jigsaw structures, which ignore their conditions
 - loot tables that containers in templates use but that don't exist
 - fixtures in templates, and the presets they use, that can't be read or that use something that doesn't exist, like a loot table, preset, spawner profile or entity
+- fixtures in templates that have no alternatives, or only `empty` ones not marked for post-processing
 - fixtures in templates with an offset of more than 16 blocks along an axis
 
 It checks modular and jigsaw structures and tells you how many of other types it skipped. Chat shows the first 50 problems, and the log has all of them.

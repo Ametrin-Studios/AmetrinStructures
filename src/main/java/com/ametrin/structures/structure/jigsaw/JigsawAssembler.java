@@ -144,7 +144,7 @@ final class JigsawAssembler {
         if (current != null && current.next < current.jigsaws.size()) {
             var jigsaw = current.jigsaws.get(current.next++);
             undo.add(() -> current.next--);
-            if (attachedEarly.contains(new Attached(current.node, jigsaw.info().pos()))) {
+            if (attachedEarly.contains(new Attached(current.node.piece, jigsaw.info().pos()))) {
                 return true;
             }
             if (deferring && !leadsToMissing(jigsaw)) {
@@ -170,7 +170,7 @@ final class JigsawAssembler {
             }
             var next = deferred.removeFirst();
             undo.add(() -> deferred.addFirst(next));
-            if (!attachedEarly.contains(new Attached(next.node, next.jigsaw.info().pos()))) {
+            if (!attachedEarly.contains(new Attached(next.node.piece, next.jigsaw.info().pos()))) {
                 decide(next.node, next.jigsaw);
             }
             return true;
@@ -329,7 +329,7 @@ final class JigsawAssembler {
             return best.placeNext(element -> element == missing, true);
         }
         // The jigsaw's own decision is undone, so it's decided again here, ahead of its turn, and the decision that placed the first piece in the way goes on with its next candidate.
-        var attached = new Attached(best.source, best.jigsaw.info().pos());
+        var attached = new Attached(best.source.piece, best.jigsaw.info().pos());
         attachedEarly.add(attached);
         undo.add(() -> attachedEarly.remove(attached));
         var again = Objects.requireNonNull(createDecision(best.source, best.jigsaw));
@@ -432,6 +432,7 @@ final class JigsawAssembler {
         }
     }
 
+    /// hash is not stable
     /// @param element  the pool element the piece was created from, which the counts go by
     /// @param decision the decision that placed it, none for the start piece
     /// @param free     the space for pieces attached outside this one
@@ -450,7 +451,7 @@ final class JigsawAssembler {
     /// @param node the piece that took it, none for the start piece and pieces outside the layout, which can't be undone
     private record Taken(BoundingBox box, @Nullable Node node) {}
 
-    private record Attached(Node source, BlockPos jigsaw) {}
+    private record Attached(PoolElementStructurePiece source, BlockPos jigsaw) {}
 
     /// Where pieces can go: inside the bounds, if there are any, and clear of the taken boxes.
     static final class Space {
