@@ -64,9 +64,8 @@ public class ASModelProvider extends ModelProvider {
 
     private static void templateLink(BlockModelGenerators blockModels) {
         var block = ASBlocks.TEMPLATE_LINK.get();
-        var side = TextureMapping.getBlockTexture(Blocks.STRUCTURE_BLOCK);
-        var linked = ModelTemplates.CUBE_COLUMN.create(block, TextureMapping.column(side, TextureMapping.getBlockTexture(Blocks.JIGSAW, "_lock")), blockModels.modelOutput);
-        var unlinked = ModelTemplates.CUBE_COLUMN.createWithSuffix(block, "_unlinked", TextureMapping.column(side, TextureMapping.getBlockTexture(Blocks.JIGSAW, "_bottom")), blockModels.modelOutput);
+        var linked = ModelTemplates.CUBE_ALL.create(block, TextureMapping.cube(block), blockModels.modelOutput);
+        var unlinked = ModelTemplates.CUBE_ALL.createWithSuffix(block, "_unlinked", TextureMapping.cube(TextureMapping.getBlockTexture(block, "_unlinked")), blockModels.modelOutput);
         blockModels.blockStateOutput.accept(MultiVariantGenerator.dispatch(block)
                 .with(BlockModelGenerators.createBooleanModelDispatch(TemplateLinkBlock.LINKED, BlockModelGenerators.plainVariant(linked), BlockModelGenerators.plainVariant(unlinked))));
         blockModels.registerSimpleItemModel(block, linked);
