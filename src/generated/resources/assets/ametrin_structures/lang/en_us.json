@@ -7,6 +7,8 @@
   "ametrin_structures.configuration.structure_block_name_tags.tooltip": "Shows a structure block's template name above it. Turn this off if another mod replaces the structure block's renderer.",
   "ametrin_structures.configuration.template_backups": "Template Backups",
   "ametrin_structures.configuration.template_backups.tooltip": "How many replaced versions of each template to keep in the world when template links push, pull or save. 0 turns backups off, so replaced versions are lost.",
+  "ametrin_structures.configuration.vanilla_screen_completions": "Vanilla Screen Completions",
+  "ametrin_structures.configuration.vanilla_screen_completions.tooltip": "Suggests completions in the screens of structure blocks and jigsaws. Turn this off if another mod does too.",
   "ametrin_structures.configuration.watch_templates": "Watch Templates",
   "ametrin_structures.configuration.watch_templates.tooltip": "Checks template links when a template in the project's resources changes, for example after a git pull. Only does something in a development environment.",
   "block.ametrin_structures.fixture": "Fixture",

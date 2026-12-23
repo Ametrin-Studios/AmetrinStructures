@@ -39,6 +39,8 @@ public class ASLanguageProvider extends LanguageProvider {
         add(ASClientConfig.STRUCTURE_BLOCK_NAME_TAGS_KEY + ".tooltip", "Shows a structure block's template name above it. Turn this off if another mod replaces the structure block's renderer.");
         add(ASClientConfig.JIGSAW_NAME_TAGS_KEY, "Jigsaw Name Tags");
         add(ASClientConfig.JIGSAW_NAME_TAGS_KEY + ".tooltip", "Shows a jigsaw's pool above it. Turn this off if another mod adds a renderer for jigsaws.");
+        add(ASClientConfig.VANILLA_SCREEN_COMPLETIONS_KEY, "Vanilla Screen Completions");
+        add(ASClientConfig.VANILLA_SCREEN_COMPLETIONS_KEY + ".tooltip", "Suggests completions in the screens of structure blocks and jigsaws. Turn this off if another mod does too.");
         add(ASConfig.WATCH_TEMPLATES_KEY, "Watch Templates");
         add(ASConfig.WATCH_TEMPLATES_KEY + ".tooltip", "Checks template links when a template in the project's resources changes, for example after a git pull. Only does something in a development environment.");
         add(ASConfig.CHECK_LINKS_ON_CHUNK_SAVE_KEY, "Check Links on Chunk Save");

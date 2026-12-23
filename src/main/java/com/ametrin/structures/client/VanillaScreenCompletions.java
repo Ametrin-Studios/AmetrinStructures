@@ -51,7 +51,8 @@ public final class VanillaScreenCompletions {
                 continue;
             }
             for (var target : BOXES) {
-                if (target.screen().isInstance(current) && label.getKey().equals(target.label())) {
+                // The config is read last, because other screens can open before it's loaded.
+                if (target.screen().isInstance(current) && label.getKey().equals(target.label()) && ASClientConfig.VANILLA_SCREEN_COMPLETIONS.getAsBoolean()) {
                     popup.attach(box, target.completer().get());
                     attached = true;
                 }

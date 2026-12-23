@@ -2,13 +2,14 @@
 - template link block, which pushes and pulls a structure template between a world and the project's resources without overwriting newer changes
 
 ## 0.4.3-beta
+- new fixture textures
+- client config to turn off the completions in structure block and jigsaw screens
 - `/ametrin structures check` now flags empty fixtures
 - fix `RemoveUnsupportedProcessor` removing supported sides on rotated or mirrored pieces, and at chunk borders in modular and jigsaw structures
 - fix backtracking jigsaw layouts sometimes deciding a jigsaw twice
 - fix the fixture screen cutting off values longer than 512 characters
 - invalid `becomes` text in the fixture screen keeps the saved state instead of clearing it
 - only operators in creative mode can place fixtures
-- new fixture textures that show its front, back and top
 
 ## 0.4.2-beta
 - defer fixture loot rolls until after the chunk finished generating
