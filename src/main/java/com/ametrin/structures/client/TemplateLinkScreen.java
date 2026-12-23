@@ -50,7 +50,6 @@ public class TemplateLinkScreen extends Screen {
         public static final String ADD_AGAIN = "gui.ametrin_structures.template_link.add_again";
         public static final String ADD_AGAIN_TOOLTIP = "gui.ametrin_structures.template_link.add_again.tooltip";
         public static final String PULL = "gui.ametrin_structures.template_link.pull";
-        public static final String PULL_TOOLTIP = "gui.ametrin_structures.template_link.pull.tooltip";
         public static final String REVERT = "gui.ametrin_structures.template_link.revert";
         public static final String USE_THEIRS = "gui.ametrin_structures.template_link.use_theirs";
         public static final String REPLACE_TOOLTIP = "gui.ametrin_structures.template_link.replace.tooltip";
@@ -258,7 +257,7 @@ public class TemplateLinkScreen extends Screen {
             case EDITED -> Keys.REVERT;
             case CONFLICTED -> Keys.USE_THEIRS;
             case UP_TO_DATE, NEW, REMOVED -> null;
-        }, status == LinkStatus.OUTDATED ? Keys.PULL_TOOLTIP : Keys.REPLACE_TOOLTIP);
+        }, Keys.REPLACE_TOOLTIP);
         if (applyButton != null) {
             applyButton.visible = shownEdits;
         }

@@ -43,12 +43,12 @@ final class TemplateContent {
     // Positions relative to the corner lose some precision, depending on where the build is.
     private static final double POSITION_TOLERANCE = 1.0 / 64;
 
-    // The loot table seed is random whenever a structure places the block, and spawners count their delay down.
-    private static final Set<String> IGNORED_BLOCK_DATA = Set.of("LootTableSeed", "Delay");
+    // Random whenever a structure places the block.
+    private static final String LOOT_TABLE_SEED = "LootTableSeed";
     // Where the entity is and what changes while it stands around.
     private static final Set<String> IGNORED_ENTITY_DATA = Set.of(
             Entity.TAG_POS, Entity.TAG_UUID, "block_pos", "leash", "Motion", "OnGround", "fall_distance", "Air", "Fire", "PortalCooldown", "invulnerable_time",
-            "TicksFrozen", "HurtTime", "HurtByTimestamp", "DeathTime", "Brain", "EggLayTime", "LootTableSeed", "DeathLootTableSeed");
+            "TicksFrozen", "HurtTime", "HurtByTimestamp", "DeathTime", "Brain", "EggLayTime", LOOT_TABLE_SEED, "DeathLootTableSeed");
     // Saved in an order that changes between runs of the game.
     private static final List<String> UNORDERED_ENTITY_DATA = List.of("attributes", "active_effects", "Tags");
     // For mobs it counts toward 0. Only its sign makes a difference: negative for babies.
@@ -261,7 +261,8 @@ final class TemplateContent {
             ASLog.warn("comparing {} at {} by its raw data: {}", info.state(), info.pos(), exception.toString());
             data = data == null ? new CompoundTag() : data.copy();
         }
-        IGNORED_BLOCK_DATA.forEach(data::remove);
+        data.remove(LOOT_TABLE_SEED);
+        removeSpawnerProgress(data);
         // These count up while the block is loaded.
         data.getListOrEmpty("bees").compoundStream().forEach(bee -> bee.remove("ticks_in_hive"));
         if (info.state().is(Blocks.END_GATEWAY)) {
@@ -294,6 +295,7 @@ final class TemplateContent {
     private static void removeIgnored(CompoundTag entity) {
         IGNORED_ENTITY_DATA.forEach(entity::remove);
         entity.getInt(AGE).ifPresent(age -> entity.putInt(AGE, Integer.signum(age)));
+        removeSpawnerProgress(entity);
         removeDefaultAttributes(entity);
         for (var key : UNORDERED_ENTITY_DATA) {
             entity.getList(key).ifPresent(list -> {
@@ -303,6 +305,16 @@ final class TemplateContent {
             });
         }
         passengers(entity).forEach(TemplateContent::removeIgnored);
+    }
+
+    // Spawners, also in minecarts, count their delay down and then pick the next of their potential spawns at random.
+    private static void removeSpawnerProgress(CompoundTag data) {
+        data.getList("SpawnPotentials").ifPresent(potentials -> {
+            data.remove("Delay");
+            if (potentials.size() > 1) {
+                data.remove("SpawnData");
+            }
+        });
     }
 
     // Entities add attributes to their data as soon as something reads them, without changing the value.

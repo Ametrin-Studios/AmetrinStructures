@@ -282,7 +282,6 @@ public class ASLanguageProvider extends LanguageProvider {
         add(TemplateLinkScreen.Keys.ADD_AGAIN, "Add again");
         add(TemplateLinkScreen.Keys.ADD_AGAIN_TOOLTIP, "Writes your build to the resources, although someone removed or renamed the template");
         add(TemplateLinkScreen.Keys.PULL, "Pull");
-        add(TemplateLinkScreen.Keys.PULL_TOOLTIP, "Replaces your build with the template from the resources");
         add(TemplateLinkScreen.Keys.REVERT, "Revert");
         add(TemplateLinkScreen.Keys.USE_THEIRS, "Use theirs");
         add(TemplateLinkScreen.Keys.REPLACE_TOOLTIP, "Replaces your build with the template from the resources. Your build is backed up in this world.");
@@ -290,7 +289,7 @@ public class ASLanguageProvider extends LanguageProvider {
         add(TemplateLinkScreen.Keys.MOVE_SAVED_COPY_TOOLTIP, "Moves the world's saved copy to the backups, so the game loads the template from the resources");
         add(TemplateLinkScreen.Keys.status(LinkStatus.UP_TO_DATE), "Up to date");
         add(TemplateLinkScreen.Keys.status(LinkStatus.EDITED), "Your build has changes that aren't in the resources");
-        add(TemplateLinkScreen.Keys.status(LinkStatus.OUTDATED), "The resources have a newer version");
+        add(TemplateLinkScreen.Keys.status(LinkStatus.OUTDATED), "The resources have a different version");
         add(TemplateLinkScreen.Keys.status(LinkStatus.CONFLICTED), "Your build and the resources both changed");
         add(TemplateLinkScreen.Keys.status(LinkStatus.NEW), "The resources don't have this template yet");
         add(TemplateLinkScreen.Keys.status(LinkStatus.REMOVED), "The template was removed from the resources");

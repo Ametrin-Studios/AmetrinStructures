@@ -75,7 +75,7 @@ The beam shows the status, and the link's screen has the actions for it:
 - Pushing writes to `src/main/resources`, or the folders from the property above. Commit it from there.
 - The beam updates when the link's chunk loads, up to about 10 seconds after blocks in the build change, and when you open the link. Changed entities and changed resources, like after a git pull, only show after you open the link or its chunk loads again.
 - While you look at the link or hold one, the blocks that differ from the resources are outlined.
-- When a conflict or a revert replaces a version, that version is saved in the world. A structure block can load it by the name shown in chat.
+- When a pull replaces your build, or a push replaces a version you didn't have, the replaced version is saved in the world. A structure block can load it by the name shown in chat.
 - Pushes and pulls apply to the running game until the next `/reload`. After that it uses the built resources again, so rebuild them first.
 - Without a development environment, or for a namespace your resources have no `data` folder for, links compare with the installed mods and datapacks. Everything except pushing works. "Save to world" writes the build to `<world>/generated/` instead, so a builder can send the file to someone who has the project.
 - Turn off "Linked" for builds that should stay private, like older versions and experiments.

@@ -3,6 +3,7 @@ package com.ametrin.structures.link;
 import com.ametrin.structures.debug.ExportTemplatesCommand;
 import com.ametrin.structures.registry.ASBlockEntities;
 import com.ametrin.structures.util.ASLog;
+import com.mojang.serialization.Codec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
@@ -32,7 +33,10 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.event.level.ChunkDataEvent;
 import org.jspecify.annotations.Nullable;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -87,7 +91,8 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
     private Vec3i size = Vec3i.ZERO;
     private boolean includeEntities;
     // What the build and the resources last agreed on. The whole template, because a hash would change when Minecraft's format does.
-    private @Nullable CompoundTag base;
+    // Compressed, because it's copied whenever the block entity is saved.
+    private byte @Nullable [] base;
 
     private LinkReport report = LinkReport.NONE;
     private @Nullable TemplateContent baseContent;
@@ -111,7 +116,8 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
             return;
         }
         if (!settings.template().equals(template)) {
-            setBase(null);
+            base = null;
+            baseContent = null;
         }
         template = settings.template();
         offset = settings.offset();
@@ -292,8 +298,8 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
             return new Result(false, Component.translatable(Keys.OBSTRUCTED, id.toString(), obstructions.size(), shown));
         }
         var message = Component.translatable(Keys.PULLED, id.toString());
-        // An outdated build is an older version from the resources, so it isn't lost.
-        if (status != LinkStatus.OUTDATED) {
+        // Even an outdated build can be the only copy, for example when a push was reverted before it was committed.
+        if (!TemplateContent.isEmpty(size)) {
             message.append(Component.translatable(Keys.BACKUP, backUp(level, id, capture(level).save())));
         }
         content.place(level, corner(), size, includeEntities);
@@ -387,16 +393,18 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
         }
     }
 
-    private @Nullable TemplateContent base(ServerLevel level) {
+    private @Nullable TemplateContent base(ServerLevel level) throws IOException {
         if (baseContent == null && base != null) {
-            baseContent = TemplateContent.read(level, base);
+            baseContent = TemplateContent.read(level, NbtIo.readCompressed(new ByteArrayInputStream(base), NbtAccounter.unlimitedHeap()));
         }
         return baseContent;
     }
 
-    private void setBase(@Nullable CompoundTag base) {
-        this.base = base;
-        this.baseContent = null;
+    private void setBase(CompoundTag template) throws IOException {
+        var compressed = new ByteArrayOutputStream();
+        NbtIo.writeCompressed(template, compressed);
+        base = compressed.toByteArray();
+        baseContent = null;
         setChanged();
     }
 
@@ -435,7 +443,7 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
         offset = input.read(OFFSET_KEY, BlockPos.CODEC).orElse(BlockPos.ZERO.above());
         size = input.read(SIZE_KEY, Vec3i.CODEC).orElse(Vec3i.ZERO);
         includeEntities = input.getBooleanOr(INCLUDE_ENTITIES_KEY, false);
-        base = input.read(BASE_KEY, CompoundTag.CODEC).orElse(null);
+        base = input.read(BASE_KEY, Codec.BYTE_BUFFER).map(ByteBuffer::array).orElse(null);
         baseContent = null;
         report = input.read(REPORT_KEY, LinkReport.CODEC).orElse(LinkReport.NONE);
         checked = false;
@@ -448,7 +456,14 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
         output.store(OFFSET_KEY, BlockPos.CODEC, offset);
         output.store(SIZE_KEY, Vec3i.CODEC, size);
         output.putBoolean(INCLUDE_ENTITIES_KEY, includeEntities);
-        output.storeNullable(BASE_KEY, CompoundTag.CODEC, base);
+        output.storeNullable(BASE_KEY, Codec.BYTE_BUFFER, base == null ? null : ByteBuffer.wrap(base));
+    }
+
+    // A picked item is sent to clients, which disconnect when its data is too big.
+    @SuppressWarnings("deprecation")
+    @Override
+    public void removeComponentsFromTag(ValueOutput output) {
+        output.discard(BASE_KEY);
     }
 
     // Clients get the report instead of the base, which can be big.

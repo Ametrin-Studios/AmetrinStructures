@@ -15,6 +15,9 @@ import net.minecraft.nbt.NbtOps;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.random.Weighted;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -22,6 +25,8 @@ import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.BaseSpawner;
+import net.minecraft.world.level.SpawnData;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FenceBlock;
@@ -31,6 +36,7 @@ import net.minecraft.world.level.block.state.properties.StructureMode;
 import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.NeoForge;
@@ -56,6 +62,7 @@ public final class TemplateLinkGameTests {
     private static final BlockPos LINK = new BlockPos(0, 1, 0);
     private static final BlockPos OFFSET = CORNER.subtract(LINK);
     private static final Identifier LINKED = Identifier.fromNamespaceAndPath("template_link_test", "houses/hut");
+    private static final List<SpawnData> SPAWNS = List.of(spawn("minecraft:zombie"), spawn("minecraft:skeleton"));
 
     public static final Map<String, Consumer<GameTestHelper>> TESTS = Map.ofEntries(
             Map.entry("link_fixtures_and_foam", TemplateLinkGameTests::fixturesAndFoam),
@@ -116,6 +123,8 @@ public final class TemplateLinkGameTests {
         rider.snapTo(cart.position());
         level.addFreshEntity(rider);
         helper.assertTrue(rider.startRiding(cart, true, false), "the stand didn't mount");
+        var spawnerCart = helper.spawn(EntityTypes.SPAWNER_MINECART, new Vec3(1.5, 1, 1.5));
+        setSpawns(spawnerCart.getSpawner(), 2);
 
         // Settle first, so the placed entities stand where the captured ones did.
         helper.runAfterDelay(3, () -> {
@@ -131,6 +140,8 @@ public final class TemplateLinkGameTests {
             helper.assertTrue(TemplateContent.read(level, reordered).matches(content), "the order of attributes made a difference");
             ((CompoundTag) attributes.getFirst()).putDouble("base", 3);
             helper.assertFalse(TemplateContent.read(level, reordered).matches(content), "a changed attribute made no difference");
+            showSecondSpawn(spawnerCart.getSpawner());
+            helper.assertTrue(capture(helper).matches(content), "the next spawn made a difference");
             var ids = List.of(frame.getUUID(), stand.getUUID(), cart.getUUID(), rider.getUUID());
             replaceAndExpectNoChange(helper, content, () -> {
                 helper.assertEntitiesPresent(EntityTypes.ARMOR_STAND, 2);
@@ -165,18 +176,41 @@ public final class TemplateLinkGameTests {
         helper.getBlockEntity(items, ChestBlockEntity.class).setItem(5, new ItemStack(Items.DIAMOND, 3));
         var spawner = CORNER.offset(0, 0, 2);
         helper.setBlock(spawner, Blocks.SPAWNER);
-        helper.getBlockEntity(spawner, SpawnerBlockEntity.class).setEntityId(EntityTypes.ZOMBIE, helper.getLevel().getRandom());
+        setSpawns(helper.getBlockEntity(spawner, SpawnerBlockEntity.class).getSpawner(), 2);
+        var singleSpawner = CORNER.offset(1, 0, 3);
+        helper.setBlock(singleSpawner, Blocks.SPAWNER);
+        setSpawns(helper.getBlockEntity(singleSpawner, SpawnerBlockEntity.class).getSpawner(), 1);
         var nest = CORNER.offset(2, 0, 2);
         helper.setBlock(nest, Blocks.BEE_NEST);
         helper.getBlockEntity(nest, BeehiveBlockEntity.class).storeBee(BeehiveBlockEntity.Occupant.create(0));
         helper.setBlock(CORNER.offset(3, 0, 3), Blocks.END_GATEWAY);
         var content = capture(helper);
+        showSecondSpawn(helper.getBlockEntity(spawner, SpawnerBlockEntity.class).getSpawner());
+        // It only has one, so this isn't progress.
+        showSecondSpawn(helper.getBlockEntity(singleSpawner, SpawnerBlockEntity.class).getSpawner());
         helper.getBlockEntity(items, ChestBlockEntity.class).setItem(6, new ItemStack(Items.DIRT));
         // Loading data doesn't reset this.
         helper.getBlockEntity(items, ChestBlockEntity.class).getPersistentData().putBoolean("added", true);
-        helper.assertValueEqual(capture(helper).compare(content).blocks(), List.of(new BlockPos(2, 0, 0)), "changed chest");
+        helper.assertValueEqual(capture(helper).compare(content).blocks(), List.of(new BlockPos(2, 0, 0), new BlockPos(1, 0, 3)), "changed chest and spawner");
         // The chest is still there, so its data has to be replaced and not added to.
         replaceAndExpectNoChange(helper, content, () -> helper.assertTrue(helper.getBlockEntity(items, ChestBlockEntity.class).getItem(6).isEmpty(), "the dirt is still there"));
+    }
+
+    private static void setSpawns(BaseSpawner spawner, int count) {
+        spawner.spawnPotentials = WeightedList.of(SPAWNS.subList(0, count).stream().map(spawn -> new Weighted<>(spawn, 1)).toList());
+        spawner.nextSpawnData = SPAWNS.getFirst();
+    }
+
+    // As after a spawn, which needs a player nearby.
+    private static void showSecondSpawn(BaseSpawner spawner) {
+        spawner.spawnDelay = 300;
+        spawner.nextSpawnData = SPAWNS.getLast();
+    }
+
+    private static SpawnData spawn(String entity) {
+        var tag = new CompoundTag();
+        tag.putString("id", entity);
+        return new SpawnData(tag, Optional.empty(), Optional.empty());
     }
 
     // Blocks that a block update would drop, move or reconnect.
@@ -302,6 +336,8 @@ public final class TemplateLinkGameTests {
             helper.assertTrue(link.run(level, resources, LinkAction.PULL, link.settings().template(), LinkStatus.OUTDATED).success(), "couldn't pull");
             expectStatus(helper, link, resources, LinkStatus.UP_TO_DATE);
             helper.assertBlockPresent(Blocks.STONE, CORNER);
+            // The resources may have gone back to an older version, so the build can be the only copy.
+            helper.assertValueEqual(backups(level, LINKED).size(), 2, "backups");
 
             Files.delete(file);
             expectStatus(helper, link, resources, LinkStatus.REMOVED);
@@ -402,6 +438,10 @@ public final class TemplateLinkGameTests {
             link.run(level, resources, LinkAction.PUSH, link.settings().template(), LinkStatus.NEW);
             var saved = link.saveWithFullMetadata(level.registryAccess());
             helper.assertFalse(link.getUpdateTag(level.registryAccess()).contains("base"), "the base is sent to clients");
+            var picked = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
+            link.saveCustomOnly(picked);
+            link.removeComponentsFromTag(picked);
+            helper.assertFalse(picked.buildResult().contains("base"), "a picked item has the base");
 
             var loaded = (TemplateLinkBlockEntity) BlockEntity.loadStatic(link.getBlockPos(), link.getBlockState(), saved, level.registryAccess());
             level.setBlockEntity(loaded);
