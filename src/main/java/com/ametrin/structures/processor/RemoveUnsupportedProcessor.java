@@ -16,6 +16,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /// Support comes from the template's own blocks first, then from the world.
 public final class RemoveUnsupportedProcessor extends StructureProcessor {
@@ -36,22 +37,19 @@ public final class RemoveUnsupportedProcessor extends StructureProcessor {
         if (processed.stream().noneMatch(info -> info.state().getBlock() instanceof MultifaceBlock)) {
             return processed;
         }
+        var chunkBox = settings.getBoundingBox();
         var placed = new HashMap<BlockPos, BlockState>();
         processed.forEach(info -> placed.put(info.pos(), info.state()));
         var result = new ArrayList<StructureTemplate.StructureBlockInfo>(processed.size());
         for (var info : processed) {
-            if (!(info.state().getBlock() instanceof MultifaceBlock)) {
+            // Blocks outside the chunk aren't placed, and their surroundings may not be loaded.
+            if (!(info.state().getBlock() instanceof MultifaceBlock) || chunkBox != null && !chunkBox.isInside(info.pos())) {
                 result.add(info);
                 continue;
             }
             var state = info.state();
             for (var direction : Direction.values()) {
-                if (!MultifaceBlock.hasFace(state, direction)) {
-                    continue;
-                }
-                var neighbourPos = info.pos().relative(direction);
-                var neighbour = placed.containsKey(neighbourPos) ? placed.get(neighbourPos) : level.getBlockState(neighbourPos);
-                if (!MultifaceBlock.canAttachTo(level, direction, neighbourPos, neighbour)) {
+                if (MultifaceBlock.hasFace(state, direction) && !isSupported(level, info.pos(), toWorld(direction, settings), placed, settings)) {
                     state = state.setValue(MultifaceBlock.getFaceProperty(direction), false);
                 }
             }
@@ -60,6 +58,18 @@ public final class RemoveUnsupportedProcessor extends StructureProcessor {
                     : new StructureTemplate.StructureBlockInfo(info.pos(), state, info.nbt()));
         }
         return result;
+    }
+
+    private static boolean isSupported(ServerLevelAccessor level, BlockPos pos, Direction direction, Map<BlockPos, BlockState> placed, StructurePlaceSettings settings) {
+        var neighborPos = pos.relative(direction);
+        var neighbor = placed.get(neighborPos);
+        var state = neighbor == null ? level.getBlockState(neighborPos) : neighbor.mirror(settings.getMirror()).rotate(settings.getRotation());
+        return MultifaceBlock.canAttachTo(level, direction, neighborPos, state);
+    }
+
+    // Positions are already turned while processing, but states only turn when they're placed.
+    private static Direction toWorld(Direction direction, StructurePlaceSettings settings) {
+        return settings.getRotation().rotate(settings.getMirror().mirror(direction));
     }
 
     @Override

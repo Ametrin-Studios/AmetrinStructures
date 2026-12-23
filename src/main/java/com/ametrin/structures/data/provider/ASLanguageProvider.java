@@ -34,6 +34,8 @@ public class ASLanguageProvider extends LanguageProvider {
         add(ASClientConfig.STRUCTURE_BLOCK_NAME_TAGS_KEY + ".tooltip", "Shows a structure block's template name above it. Turn this off if another mod replaces the structure block's renderer.");
         add(ASClientConfig.JIGSAW_NAME_TAGS_KEY, "Jigsaw Name Tags");
         add(ASClientConfig.JIGSAW_NAME_TAGS_KEY + ".tooltip", "Shows a jigsaw's pool above it. Turn this off if another mod adds a renderer for jigsaws.");
+        add(ASClientConfig.VANILLA_SCREEN_COMPLETIONS_KEY, "Vanilla Screen Completions");
+        add(ASClientConfig.VANILLA_SCREEN_COMPLETIONS_KEY + ".tooltip", "Suggests completions in the screens of structure blocks and jigsaws. Turn this off if another mod does too.");
         reports();
         lootStats();
         pieces();
@@ -216,6 +218,7 @@ public class ASLanguageProvider extends LanguageProvider {
         add(StructureCheck.Keys.MISSING_LOOT_TABLE, "container %s names loot table %s, which doesn't exist");
         add(StructureCheck.Keys.UNREADABLE_FIXTURE, "fixture %s doesn't read: %s");
         add(StructureCheck.Keys.MISSING_REFERENCE, "fixture %s names %s %s, which doesn't exist");
+        add(StructureCheck.Keys.EMPTY_FIXTURE, "fixture %s has only empty alternatives");
         add(StructureCheck.Keys.FIXTURE_OFFSET, "fixture %s is offset %s, more than %s blocks along an axis, so it acts at the marker");
     }
 

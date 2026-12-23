@@ -8,7 +8,6 @@ import net.minecraft.core.FrontAndTop;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.client.model.generators.BlockStateProvider;
 import net.neoforged.neoforge.client.model.generators.ConfiguredModel;
 import net.neoforged.neoforge.client.model.generators.ModelFile;
@@ -29,13 +28,14 @@ public class ASBlockStateProvider extends BlockStateProvider {
 
     private void fixture() {
         var block = ASBlocks.FIXTURE.get();
-        var front = blockTexture(Blocks.STRUCTURE_BLOCK);
-        var side = blockTexture(Blocks.JIGSAW).withSuffix("_side");
+        var front = blockTexture(block).withSuffix("_front");
+        var side = blockTexture(block).withSuffix("_side");
         var model = models().withExistingParent(name(block), mcLoc("block/cube_directional"))
                 .texture("particle", front)
                 .texture("north", front)
-                .texture("south", front)
-                .texture("up", side)
+                .texture("south", blockTexture(block).withSuffix("_back"))
+                // Shows the horizontal facing of fixtures that point up or down.
+                .texture("up", blockTexture(block).withSuffix("_top"))
                 .texture("down", side)
                 .texture("west", side)
                 .texture("east", side);

@@ -60,6 +60,7 @@ public final class StructureCheck {
         public static final String ALTERNATIVE = "commands.ametrin_structures.check.alternative";
         public static final String MISSING_TEMPLATE = "commands.ametrin_structures.check.missing_template";
         public static final String FIXTURE_OFFSET = "commands.ametrin_structures.check.fixture_offset";
+        public static final String EMPTY_FIXTURE = "commands.ametrin_structures.check.empty_fixture";
         public static final String MISSING_LOOT_TABLE = "commands.ametrin_structures.check.missing_loot_table";
         public static final String UNREADABLE_FIXTURE = "commands.ametrin_structures.check.unreadable_fixture";
         public static final String MISSING_REFERENCE = "commands.ametrin_structures.check.missing_reference";
@@ -187,8 +188,12 @@ public final class StructureCheck {
                 }
                 var at = Component.translatable(Keys.AT, block.pos().toShortString());
                 if (block.state().is(ASBlocks.FIXTURE.get())) {
-                    ASNbt.read(nbt, FixtureBlockEntity.FIXTURES_KEY, WeightedFixture.LIST_CODEC, ops).orElseGet(List::of)
-                            .forEach(alternative -> checkFixture(Problem.Subject.TEMPLATE, id, at, alternative));
+                    var alternatives = ASNbt.read(nbt, FixtureBlockEntity.FIXTURES_KEY, WeightedFixture.LIST_CODEC, ops).orElseGet(List::of);
+                    var marksPostProcessing = !alternatives.isEmpty() && nbt.getBoolean(FixtureBlockEntity.MARK_POST_PROCESSING_KEY);
+                    if (!marksPostProcessing && alternatives.stream().allMatch(alternative -> alternative.fixture() instanceof EmptyFixture)) {
+                        problem(Problem.Subject.TEMPLATE, id, Keys.EMPTY_FIXTURE, at);
+                    }
+                    alternatives.forEach(alternative -> checkFixture(Problem.Subject.TEMPLATE, id, at, alternative));
                     ASNbt.read(nbt, FixtureBlockEntity.OFFSET_KEY, Vec3.CODEC)
                             .filter(offset -> !FixtureBlockEntity.isValidOffset(offset))
                             .ifPresent(offset -> problem(Problem.Subject.TEMPLATE, id, Keys.FIXTURE_OFFSET, at, offset.toString(), FixtureBlockEntity.MAX_OFFSET));

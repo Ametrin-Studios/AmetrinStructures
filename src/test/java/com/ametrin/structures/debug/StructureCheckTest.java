@@ -103,6 +103,29 @@ class StructureCheckTest {
     }
 
     @Test
+    void onlyFixturesWithNothingButEmptyAlternativesAreReportedAsEmpty(MinecraftServer server) throws CommandSyntaxException {
+        var template = template(server, "empty_fixtures", """
+                {size: [5, 1, 1], entities: [],
+                 palette: [{Name: "ametrin_structures:fixture"}],
+                 blocks: [
+                   {pos: [0, 0, 0], state: 0, nbt: {id: "ametrin_structures:fixture", fixtures: []}},
+                   {pos: [4, 0, 0], state: 0, nbt: {id: "ametrin_structures:fixture", mark_post_processing: true, fixtures: []}},
+                   {pos: [1, 0, 0], state: 0, nbt: {id: "ametrin_structures:fixture", fixtures: [
+                     {type: "ametrin_structures:empty"},
+                     {type: "ametrin_structures:empty", weight: 2}]}},
+                   {pos: [2, 0, 0], state: 0, nbt: {id: "ametrin_structures:fixture", fixtures: [
+                     {type: "ametrin_structures:empty"},
+                     {type: "ametrin_structures:loot_container", loot_table: "minecraft:chests/simple_dungeon"}]}},
+                   {pos: [3, 0, 0], state: 0, nbt: {id: "ametrin_structures:fixture", mark_post_processing: true, fixtures: [
+                     {type: "ametrin_structures:empty"}]}}]}
+                """);
+        assertEquals(List.of(
+                "TEMPLATE test:empty_fixtures empty_fixture",
+                "TEMPLATE test:empty_fixtures empty_fixture",
+                "TEMPLATE test:empty_fixtures empty_fixture"), describe(check(server, modular(template))));
+    }
+
+    @Test
     void jigsawsThatCantConnectAreReported(MinecraftServer server) throws CommandSyntaxException {
         var template = template(server, "jigsaws", """
                 {size: [3, 1, 1], entities: [],

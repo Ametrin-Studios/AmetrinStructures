@@ -13,7 +13,7 @@ public final class StructurePlacements {
     private StructurePlacements() {}
 
     public static int salt(String namespace, String id) {
-        return namespace.hashCode() ^ id.hashCode();
+        return 31 * namespace.hashCode() + id.hashCode();
     }
 
     public static boolean isTooCloseToCenter(int chunkX, int chunkZ, int minChunksFromCenter) {
