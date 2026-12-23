@@ -15,7 +15,6 @@ import net.minecraft.client.data.models.model.TextureMapping;
 import net.minecraft.client.data.models.model.TextureSlot;
 import net.minecraft.data.PackOutput;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 
 public class ASModelProvider extends ModelProvider {
     public ASModelProvider(PackOutput output) {
@@ -42,16 +41,17 @@ public class ASModelProvider extends ModelProvider {
 
     private static void fixture(BlockModelGenerators blockModels) {
         var block = ASBlocks.FIXTURE.get();
-        var frontTexture = TextureMapping.getBlockTexture(Blocks.STRUCTURE_BLOCK);
-        var sideTexture = TextureMapping.getBlockTexture(Blocks.JIGSAW, "_side");
+        var front = TextureMapping.getBlockTexture(block, "_front");
+        var side = TextureMapping.getBlockTexture(block, "_side");
         var textures = new TextureMapping()
-                .put(TextureSlot.PARTICLE, frontTexture)
-                .put(TextureSlot.NORTH, frontTexture)
-                .put(TextureSlot.SOUTH, frontTexture)
-                .put(TextureSlot.UP, sideTexture)
-                .put(TextureSlot.DOWN, sideTexture)
-                .put(TextureSlot.WEST, sideTexture)
-                .put(TextureSlot.EAST, sideTexture);
+                .put(TextureSlot.PARTICLE, front)
+                .put(TextureSlot.NORTH, front)
+                .put(TextureSlot.SOUTH, TextureMapping.getBlockTexture(block, "_back"))
+                // Shows the horizontal facing of fixtures that point up or down.
+                .put(TextureSlot.UP, TextureMapping.getBlockTexture(block, "_top"))
+                .put(TextureSlot.DOWN, side)
+                .put(TextureSlot.WEST, side)
+                .put(TextureSlot.EAST, side);
 
         var model = ModelTemplates.CUBE_DIRECTIONAL.create(block, textures, blockModels.modelOutput);
 

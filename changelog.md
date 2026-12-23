@@ -8,6 +8,7 @@
 - fix the fixture screen cutting off values longer than 512 characters
 - invalid `becomes` text in the fixture screen keeps the saved state instead of clearing it
 - only operators in creative mode can place fixtures
+- new fixture textures that show its front, back and top
 
 ## 0.4.2-beta
 - defer fixture loot rolls until after the chunk finished generating
