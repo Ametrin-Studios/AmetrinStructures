@@ -11,7 +11,7 @@ import com.ametrin.structures.fixture.FillContainerFixture;
 import com.ametrin.structures.fixture.FixturePresets;
 import com.ametrin.structures.foam.FoamBlock;
 import com.ametrin.structures.foam.FoamPresets;
-import com.ametrin.structures.link.TemplateLinkBlockEntity;
+import com.ametrin.structures.link.LinkChecks;
 import com.ametrin.structures.network.ASPayloads;
 import com.ametrin.structures.network.ServerPayloadHandlers;
 import com.ametrin.structures.registry.*;
@@ -21,6 +21,7 @@ import net.minecraft.world.item.Items;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
 import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
@@ -47,7 +48,8 @@ public class AmetrinStructures {
         NeoForge.EVENT_BUS.addListener(FoamBlock::fillOpening);
         NeoForge.EVENT_BUS.addListener(FillContainerFixture::fillPending);
         NeoForge.EVENT_BUS.addListener(EntityFixture::equipPending);
-        NeoForge.EVENT_BUS.addListener(TemplateLinkBlockEntity::checkSaved);
+        LinkChecks.register(NeoForge.EVENT_BUS);
+        container.registerConfig(ModConfig.Type.LOCAL, ASConfig.SPEC);
 
         ASDataComponents.REGISTER.register(modBus);
         ASBlocks.REGISTER.register(modBus);

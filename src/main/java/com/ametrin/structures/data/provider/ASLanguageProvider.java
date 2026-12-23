@@ -1,5 +1,6 @@
 package com.ametrin.structures.data.provider;
 
+import com.ametrin.structures.ASConfig;
 import com.ametrin.structures.AmetrinStructures;
 import com.ametrin.structures.client.ASClientConfig;
 import com.ametrin.structures.client.FixtureScreen;
@@ -38,6 +39,10 @@ public class ASLanguageProvider extends LanguageProvider {
         add(ASClientConfig.STRUCTURE_BLOCK_NAME_TAGS_KEY + ".tooltip", "Shows a structure block's template name above it. Turn this off if another mod replaces the structure block's renderer.");
         add(ASClientConfig.JIGSAW_NAME_TAGS_KEY, "Jigsaw Name Tags");
         add(ASClientConfig.JIGSAW_NAME_TAGS_KEY + ".tooltip", "Shows a jigsaw's pool above it. Turn this off if another mod adds a renderer for jigsaws.");
+        add(ASConfig.WATCH_TEMPLATES_KEY, "Watch Templates");
+        add(ASConfig.WATCH_TEMPLATES_KEY + ".tooltip", "Checks template links when a template in the project's resources changes, for example after a git pull. Only does something in a development environment.");
+        add(ASConfig.CHECK_LINKS_ON_CHUNK_SAVE_KEY, "Check Links on Chunk Save");
+        add(ASConfig.CHECK_LINKS_ON_CHUNK_SAVE_KEY + ".tooltip", "Checks a template link when a chunk of its build is saved, which happens shortly after a block changes. Turn this off if big builds cause lag while you edit them.");
         reports();
         lootStats();
         pieces();

@@ -1,8 +1,12 @@
 {
+  "ametrin_structures.configuration.check_links_on_chunk_save": "Check Links on Chunk Save",
+  "ametrin_structures.configuration.check_links_on_chunk_save.tooltip": "Checks a template link when a chunk of its build is saved, which happens shortly after a block changes. Turn this off if big builds cause lag while you edit them.",
   "ametrin_structures.configuration.jigsaw_name_tags": "Jigsaw Name Tags",
   "ametrin_structures.configuration.jigsaw_name_tags.tooltip": "Shows a jigsaw's pool above it. Turn this off if another mod adds a renderer for jigsaws.",
   "ametrin_structures.configuration.structure_block_name_tags": "Structure Block Name Tags",
   "ametrin_structures.configuration.structure_block_name_tags.tooltip": "Shows a structure block's template name above it. Turn this off if another mod replaces the structure block's renderer.",
+  "ametrin_structures.configuration.watch_templates": "Watch Templates",
+  "ametrin_structures.configuration.watch_templates.tooltip": "Checks template links when a template in the project's resources changes, for example after a git pull. Only does something in a development environment.",
   "block.ametrin_structures.fixture": "Fixture",
   "block.ametrin_structures.foam": "Foam",
   "block.ametrin_structures.foam_spreader": "Foam Spreader",

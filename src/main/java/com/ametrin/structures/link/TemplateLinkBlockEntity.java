@@ -19,6 +19,8 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BeaconBeamOwner;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -30,7 +32,6 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.neoforged.fml.loading.FMLEnvironment;
-import net.neoforged.neoforge.event.level.ChunkDataEvent;
 import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
@@ -41,7 +42,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxRenderable, BeaconBeamOwner {
@@ -77,8 +80,6 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
     private static final String REPORT_KEY = "report";
 
     private static final int SHOWN_OBSTRUCTIONS = 3;
-
-    private static final Set<TemplateLinkBlockEntity> LOADED = Collections.newSetFromMap(new WeakHashMap<>());
 
     record Result(boolean success, Component message) {}
 
@@ -149,20 +150,21 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
         return getBlockState().getValue(TemplateLinkBlock.LINKED);
     }
 
-    /// Checks builds again after they may have changed. Minecraft only saves changed chunks, at most every 10 seconds each.
-    public static void checkSaved(ChunkDataEvent.Save event) {
-        var chunk = event.getChunk().getPos();
-        for (var link : LOADED) {
-            if (link.level == event.getLevel() && link.box(link.size).intersectingChunks().anyMatch(chunk::equals)) {
-                // The chunk is still being saved, so the next tick checks it.
-                link.checked = false;
-            }
-        }
+    boolean isIn(LevelAccessor level, ChunkPos chunk) {
+        return this.level == level && box(size).intersectingChunks().anyMatch(chunk::equals);
     }
 
-    void tick(ServerLevel level, TemplateResources resources) {
-        if (!checked && isLoaded(level, size)) {
-            check(level, resources);
+    void requestCheck() {
+        checked = false;
+    }
+
+    boolean needsCheck() {
+        return !checked && level instanceof ServerLevel serverLevel && isLoaded(serverLevel, size);
+    }
+
+    void check(TemplateResources resources) {
+        if (level instanceof ServerLevel serverLevel) {
+            check(serverLevel, resources);
         }
     }
 
@@ -423,7 +425,7 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
     public void onLoad() {
         super.onLoad();
         if (level instanceof ServerLevel) {
-            LOADED.add(this);
+            LinkChecks.add(this);
         }
     }
 
@@ -432,7 +434,7 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
         super.setRemoved();
         // Clients have their own thread.
         if (level instanceof ServerLevel) {
-            LOADED.remove(this);
+            LinkChecks.remove(this);
         }
     }
 

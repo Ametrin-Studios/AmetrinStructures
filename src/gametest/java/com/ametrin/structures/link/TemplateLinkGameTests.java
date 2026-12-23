@@ -78,6 +78,7 @@ public final class TemplateLinkGameTests {
             Map.entry("link_saves_to_the_world", TemplateLinkGameTests::savesToTheWorld),
             Map.entry("link_edits_bigger_builds", TemplateLinkGameTests::editsBiggerBuilds),
             Map.entry("link_checks_saved_chunks", TemplateLinkGameTests::checksSavedChunks),
+            Map.entry("link_checks_one_per_tick", TemplateLinkGameTests::checksOnePerTick),
             Map.entry("link_saves_its_base", TemplateLinkGameTests::savesItsBase),
             Map.entry("link_converts_structure_blocks", TemplateLinkGameTests::convertsStructureBlocks));
 
@@ -414,6 +415,23 @@ public final class TemplateLinkGameTests {
             var chunk = level.getChunkAt(helper.absolutePos(CORNER));
             NeoForge.EVENT_BUS.post(new ChunkDataEvent.Save(chunk, level, SerializableChunkData.copyOf(level, chunk)));
             helper.succeedWhen(() -> helper.assertValueEqual(link.report().status(), Optional.of(LinkStatus.EDITED), "status after saving"));
+        });
+    }
+
+    private static void checksOnePerTick(GameTestHelper helper) {
+        var link = placeLink(helper, SIZE);
+        helper.setBlock(LINK.above(), ASBlocks.TEMPLATE_LINK.get());
+        var other = helper.getBlockEntity(LINK.above(), TemplateLinkBlockEntity.class);
+        // New links only take part after a tick.
+        helper.runAfterDelay(2, () -> {
+            link.requestCheck();
+            other.requestCheck();
+            // Links of other tests can be waiting too.
+            var pending = LinkChecks.pending().count();
+            helper.assertTrue(LinkChecks.pending().toList().containsAll(List.of(link, other)), "the links aren't waiting for a check");
+            LinkChecks.checkNext();
+            helper.assertValueEqual(LinkChecks.pending().count(), pending - 1, "links waiting for a check");
+            helper.succeed();
         });
     }
 
