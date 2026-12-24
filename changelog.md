@@ -1,3 +1,7 @@
+## 0.5.1-beta
+- `ReplaceBlockProcessor` can pick from several weighted replacements, and `chance` defaults to 1
+- `ReplaceBlockProcessor.replace(...)` builder, replaces the constructors and `ReplaceBlockProcessor.Condition`
+
 ## 0.5.0-beta
 - template link block, which pushes and pulls a structure template between a world and the project's resources without overwriting newer changes
 - (26.4+) remove the `ametrin_structures:ground_check` filter

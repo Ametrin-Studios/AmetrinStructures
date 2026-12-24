@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
+import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -15,44 +16,65 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.neoforged.neoforge.registries.DeferredBlock;
 import org.jspecify.annotations.Nullable;
 
+import java.util.function.Function;
 import java.util.function.Predicate;
 
-/// Replaces blocks matching `condition` with `change_to`, each with probability `chance`, rolled per
-/// position. With `preserve_state`, properties both blocks have are copied over, and so is block entity
-/// data, which is otherwise only kept if the block stays the same.
+/// Replaces blocks matching `condition` with `change_to`, each with probability `chance`, rolled per position.
+/// `change_to` is a block state or a weighted list of them, picked from per position.
+/// With `preserve_state`, properties both blocks have are copied over, and so is block entity data, which is otherwise only kept if the block stays the same.
 public class ReplaceBlockProcessor implements StructureProcessor {
+    private static final Codec<WeightedList<BlockState>> CHANGE_TO_CODEC = Codec.either(BlockState.CODEC, WeightedList.nonEmptyCodec(BlockState.CODEC)).xmap(
+            either -> either.map(WeightedList::of, Function.identity()),
+            states -> states.unwrap().size() == 1 ? Either.left(states.unwrap().getFirst().value()) : Either.right(states));
+
     public static final MapCodec<ReplaceBlockProcessor> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                     Condition.CODEC.fieldOf("condition").forGetter(p -> p.condition),
-                    Codec.floatRange(0.0F, 1.0F).fieldOf("chance").forGetter(p -> p.chance),
-                    BlockState.CODEC.fieldOf("change_to").forGetter(p -> p.changeTo),
+                    Codec.floatRange(0.0F, 1.0F).optionalFieldOf("chance", 1.0F).forGetter(p -> p.chance),
+                    CHANGE_TO_CODEC.fieldOf("change_to").forGetter(p -> p.changeTo),
                     Codec.BOOL.optionalFieldOf("preserve_state", false).forGetter(p -> p.preserveState))
             .apply(instance, ReplaceBlockProcessor::new));
 
     private final Condition condition;
     private final float chance;
-    private final BlockState changeTo;
+    private final WeightedList<BlockState> changeTo;
     private final boolean preserveState;
 
-    public ReplaceBlockProcessor(Condition condition, float chance, BlockState changeTo, boolean preserveState) {
+    private ReplaceBlockProcessor(Condition condition, float chance, WeightedList<BlockState> changeTo, boolean preserveState) {
         this.condition = condition;
         this.chance = chance;
         this.changeTo = changeTo;
         this.preserveState = preserveState;
     }
 
-    public ReplaceBlockProcessor(Condition condition, float chance, BlockState changeTo) {
-        this(condition, chance, changeTo, false);
+    /// Replaces `block` in any state.
+    public static Builder replace(Block block) {
+        return new Builder(new Condition.IsBlock(block));
+    }
+
+    public static Builder replace(TagKey<Block> tag) {
+        return new Builder(new Condition.InTag(tag));
+    }
+
+    /// Replaces only this exact state.
+    public static Builder replace(BlockState state) {
+        return new Builder(new Condition.IsState(state));
     }
 
     @Override
     public StructureTemplate.@Nullable StructureBlockInfo processBlock(LevelReader level, BlockPos targetPosition, BlockPos referencePos, StructureTemplate.StructureBlockInfo original, StructureTemplate.StructureBlockInfo current, StructurePlaceSettings settings, @Nullable StructureTemplate template) {
-        if (!condition.test(current.state()) || settings.getRandom(current.pos()).nextFloat() >= chance) {
+        if (!condition.test(current.state())) {
             return current;
         }
+        var random = settings.getRandom(current.pos());
+        if (random.nextFloat() >= chance) {
+            return current;
+        }
+        var replacement = changeTo.getRandomOrThrow(random);
         // Rotation and mirroring apply after processing.
-        BlockState state = preserveState ? mergeProperties(current.state(), changeTo) : changeTo;
+        BlockState state = preserveState ? mergeProperties(current.state(), replacement) : replacement;
         // Another block's block entity data would load into the new block's block entity.
         var keepData = preserveState || state.is(current.state().getBlock());
         return new StructureTemplate.StructureBlockInfo(current.pos(), state, keepData ? current.nbt() : null);
@@ -75,7 +97,69 @@ public class ReplaceBlockProcessor implements StructureProcessor {
         return CODEC;
     }
 
-    public sealed interface Condition extends Predicate<BlockState> {
+    public static final class Builder {
+        private final Condition condition;
+        private final WeightedList.Builder<BlockState> changeTo = WeightedList.builder();
+        private float chance = 1.0F;
+        private boolean preserveState = false;
+
+        private Builder(Condition condition) {
+            this.condition = condition;
+        }
+
+        /// How likely each matching block is replaced, from 0 to 1. Defaults to 1.
+        public Builder chance(float chance) {
+            if (!(chance >= 0.0F && chance <= 1.0F)) {
+                throw new IllegalArgumentException("chance must be between 0 and 1, got " + chance);
+            }
+            this.chance = chance;
+            return this;
+        }
+
+        public Builder with(DeferredBlock<? extends Block> block) {
+            return with(1, block);
+        }
+
+        public Builder with(Block block) {
+            return with(1, block);
+        }
+
+        public Builder with(BlockState state) {
+            return with(1, state);
+        }
+
+        /// Adds one of several replacements, picked by weight.
+        public Builder with(int weight, DeferredBlock<? extends Block> block) {
+            return with(weight, block.get());
+        }
+
+        /// Adds one of several replacements, picked by weight.
+        public Builder with(int weight, Block block) {
+            return with(weight, block.defaultBlockState());
+        }
+
+        /// Adds one of several replacements, picked by weight.
+        public Builder with(int weight, BlockState state) {
+            changeTo.add(state, weight);
+            return this;
+        }
+
+        /// Copies the properties both blocks have, and the block entity data.
+        public Builder preserveState() {
+            this.preserveState = true;
+            return this;
+        }
+
+        public ReplaceBlockProcessor build() {
+            var changeTo = this.changeTo.build();
+            if (changeTo.isEmpty()) {
+                throw new IllegalStateException("a replace block processor needs a replacement, add one using with(...)");
+            }
+            return new ReplaceBlockProcessor(condition, chance, changeTo, preserveState);
+        }
+    }
+
+    sealed interface Condition extends Predicate<BlockState> {
         Codec<Condition> CODEC = Codec.either(
                         Codec.either(TagKey.hashedCodec(Registries.BLOCK), BuiltInRegistries.BLOCK.byNameCodec()),
                         BlockState.CODEC)
@@ -86,18 +170,6 @@ public class ReplaceBlockProcessor implements StructureProcessor {
                             case IsBlock(Block block) -> Either.left(Either.right(block));
                             case IsState(BlockState state) -> Either.right(state);
                         });
-
-        static Condition of(Block block) {
-            return new IsBlock(block);
-        }
-
-        static Condition of(TagKey<Block> tag) {
-            return new InTag(tag);
-        }
-
-        static Condition of(BlockState state) {
-            return new IsState(state);
-        }
 
         record IsBlock(Block block) implements Condition {
             @Override

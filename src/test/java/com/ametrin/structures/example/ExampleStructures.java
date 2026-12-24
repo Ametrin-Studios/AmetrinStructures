@@ -65,8 +65,7 @@ final class ExampleStructures {
                             .single(3, "crypt/small")
                             .single(1, template -> template.template("crypt/large").processors(List.of(
                                     InlineFromStructureProcessor.INSTANCE,
-                                    new ReplaceBlockProcessor(
-                                            ReplaceBlockProcessor.Condition.of(Blocks.AIR), 0.05F, Blocks.COBWEB.defaultBlockState())))))
+                                    ReplaceBlockProcessor.replace(Blocks.AIR).chance(0.05F).with(Blocks.COBWEB).build()))))
                     .processors(ProcessorLists.MOSSIFY_20_PERCENT)
                     .between(HeightAnchor.aboveBottom(8), HeightAnchor.surface(-24))
                     .step(GenerationStep.Decoration.UNDERGROUND_STRUCTURES)
@@ -78,11 +77,7 @@ final class ExampleStructures {
             .modular(shrine -> shrine
                     .single(template -> template.template("sunken_shrine").processors(List.of(
                             new RemoveFoamProcessor(Fluids.WATER.defaultFluidState().createLegacyBlock()),
-                            new ReplaceBlockProcessor(
-                                    ReplaceBlockProcessor.Condition.of(BlockTags.STAIRS),
-                                    0.3F,
-                                    Blocks.MOSSY_STONE_BRICK_STAIRS.defaultBlockState(),
-                                    true))))
+                            ReplaceBlockProcessor.replace(BlockTags.STAIRS).chance(0.3F).with(Blocks.MOSSY_STONE_BRICK_STAIRS).preserveState().build())))
                     .oceanFloor(0, HeightMode.LOWEST_CORNER)
                     .filterSubmerged(6)
                     .step(GenerationStep.Decoration.UNDERGROUND_STRUCTURES)

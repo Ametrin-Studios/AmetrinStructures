@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -17,6 +18,10 @@ import net.neoforged.testframework.junit.EphemeralTestServerProvider;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -66,6 +71,38 @@ class ReplaceBlockProcessorTest {
     }
 
     @Test
+    void theBuilderWritesWhatADatapackAuthorWould() {
+        for (var entry : Map.of(
+                "{'condition':'minecraft:air','change_to':'minecraft:cobweb'}",
+                ReplaceBlockProcessor.replace(Blocks.AIR).with(Blocks.COBWEB),
+                "{'condition':'#minecraft:stairs','chance':0.5,'change_to':[{'data':'minecraft:oak_stairs','weight':3},{'data':'minecraft:spruce_stairs','weight':1}],'preserve_state':true}",
+                ReplaceBlockProcessor.replace(BlockTags.STAIRS).chance(0.5F).with(3, Blocks.OAK_STAIRS).with(Blocks.SPRUCE_STAIRS).preserveState()
+        ).entrySet()) {
+            var json = JsonParser.parseString(entry.getKey().replace('\'', '"'));
+            assertEquals(json, encode(entry.getValue().build()));
+            assertEquals(json, encode(processor(json.toString())), "reads back");
+        }
+    }
+
+    @Test
+    void replacementsArePickedByWeightAmongTheReplacedBlocks() {
+        var processor = ReplaceBlockProcessor.replace(Blocks.STONE).chance(0.2F).with(3, Blocks.ANDESITE).with(Blocks.DIORITE).build();
+        var counts = BlockPos.betweenClosedStream(0, 0, 0, 39, 39, 39)
+                .map(pos -> new StructureTemplate.StructureBlockInfo(pos.immutable(), Blocks.STONE.defaultBlockState(), (CompoundTag) null))
+                .collect(Collectors.groupingBy(info -> process(processor, info).state().getBlock(), Collectors.counting()));
+        assertEquals(Set.of(Blocks.STONE, Blocks.ANDESITE, Blocks.DIORITE), counts.keySet());
+        assertEquals(0.15, counts.get(Blocks.ANDESITE) / 64_000.0, 0.01);
+        assertEquals(0.05, counts.get(Blocks.DIORITE) / 64_000.0, 0.01);
+    }
+
+    @Test
+    void anEmptyPaletteIsRejected() {
+        assertThrows(IllegalStateException.class, () -> ReplaceBlockProcessor.replace(Blocks.STONE).build());
+        var json = JsonParser.parseString("{\"condition\":\"minecraft:stone\",\"change_to\":[]}");
+        assertTrue(ReplaceBlockProcessor.CODEC.codec().parse(JsonOps.INSTANCE, json).isError());
+    }
+
+    @Test
     void chanceZeroNeverReplaces() {
         var processor = processor("{\"condition\":\"minecraft:oak_stairs\",\"chance\":0,\"change_to\":\"minecraft:air\"}");
         assertEquals(NORTH_TOP_OAK_STAIRS, process(processor, NORTH_TOP_OAK_STAIRS));
@@ -90,6 +127,10 @@ class ReplaceBlockProcessorTest {
 
     private static ReplaceBlockProcessor processor(String json) {
         return ReplaceBlockProcessor.CODEC.codec().parse(JsonOps.INSTANCE, JsonParser.parseString(json)).getOrThrow();
+    }
+
+    private static JsonElement encode(ReplaceBlockProcessor processor) {
+        return ReplaceBlockProcessor.CODEC.codec().encodeStart(JsonOps.INSTANCE, processor).getOrThrow();
     }
 
     private static BlockState process(ReplaceBlockProcessor processor, BlockState state) {
