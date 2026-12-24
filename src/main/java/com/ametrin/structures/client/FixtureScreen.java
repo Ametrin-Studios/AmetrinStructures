@@ -1,6 +1,8 @@
 package com.ametrin.structures.client;
 
-import com.ametrin.structures.fixture.*;
+import com.ametrin.structures.fixture.FieldType;
+import com.ametrin.structures.fixture.FixtureBlockEntity;
+import com.ametrin.structures.fixture.FixtureField;
 import com.ametrin.structures.network.ASPayloads;
 import com.ametrin.structures.registry.ASFixtures;
 import com.ametrin.structures.registry.ASRegistries;
@@ -8,6 +10,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.*;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.components.tabs.MenuTabBar;
@@ -23,17 +26,14 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.FormattedCharSequence;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
@@ -136,7 +136,11 @@ public class FixtureScreen extends Screen {
         tabs.clear();
         tabs.add(new ListTab(Component.translatable(Keys.PAGE_FIXTURES), this::populateFixtures));
         tabs.add(new ListTab(Component.translatable(Keys.PAGE_SETTINGS), this::populateSettings));
-        tabNavigationBar = MenuTabBar.builder(tabManager, width).addTabs(tabs.toArray(Tab[]::new)).build();
+        var tabNavigationBarBuilder = MenuTabBar.builder(tabManager, width);
+        for(var tab : tabs){
+            tabNavigationBarBuilder.addTab(tab.title, tab);
+        }
+        tabNavigationBar = tabNavigationBarBuilder.build();
         addRenderableWidget(tabNavigationBar);
 
         var footer = layout.addToFooter(LinearLayout.horizontal().spacing(8));
@@ -290,7 +294,7 @@ public class FixtureScreen extends Screen {
         box.setHint(hint(field, defaultText).withStyle(EditBox.SEARCH_HINT_STYLE));
         Predicate<String> valid = value -> type.textToTag(value, registries()).isSuccess();
         completions.attach(box, type.editor() == FieldType.Editor.BLOCK_STATE
-                ? Completer.blockState(blocks(), valid)
+                ? Completer.blockState(valid)
                 : Completer.filtering(() -> candidates(type)));
         onEdit(box, valid, value -> alternative.texts.put(key, value));
         return new Row(name, tooltip, box);
@@ -348,7 +352,7 @@ public class FixtureScreen extends Screen {
         var becomesLabel = Component.translatable(Keys.BECOMES);
         var becomesBox = editBox(controlWidth(), becomesLabel, becomes);
         becomesBox.setHint(Component.translatable(Keys.BECOMES_HINT).withStyle(EditBox.SEARCH_HINT_STYLE));
-        completions.attach(becomesBox, Completer.blockState(blocks(), _ -> true));
+        completions.attach(becomesBox, Completer.blockState(_ -> true));
         onEdit(becomesBox, value -> FixtureInput.parseState(registries(), value).isPresent(), value -> becomes = value);
         list.addRow(new Row(becomesLabel, List.of(), becomesBox));
 
@@ -438,9 +442,9 @@ public class FixtureScreen extends Screen {
         var box = new EditBox(font, width, WIDGET_HEIGHT, label) {
             // hint and text isn't clipped to the box by default.
             @Override
-            public void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+            public void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
                 graphics.enableScissor(getX(), getY(), getRight(), getBottom());
-                super.extractWidgetRenderState(graphics, mouseX, mouseY, partialTick);
+                super.extractWidgetRenderState(graphics);
                 graphics.disableScissor();
             }
         };
@@ -457,10 +461,6 @@ public class FixtureScreen extends Screen {
             box.setTextColor(value.isBlank() || valid.test(value) ? EditBox.DEFAULT_TEXT_COLOR : INVALID_COLOR);
         });
         box.setTextColor(box.getValue().isBlank() || valid.test(box.getValue()) ? EditBox.DEFAULT_TEXT_COLOR : INVALID_COLOR);
-    }
-
-    private static HolderLookup<Block> blocks() {
-        return registries().lookupOrThrow(Registries.BLOCK);
     }
 
     /// A field type's own suggestions, plus the keys the server reports for the registry it points into.
@@ -497,17 +497,17 @@ public class FixtureScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         var tab = currentTab();
         if (tab != null) {
-            tab.completions.extractRenderState(graphics, mouseX, mouseY);
+            tab.completions.extractRenderState(graphics);
         }
     }
 
     @Override
     protected void extractMenuBackground(GuiGraphicsExtractor graphics) {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, CreateWorldScreen.TAB_HEADER_BACKGROUND, 0, 0, 0.0F, 0.0F, width, layout.getHeaderHeight(), 16, 16);
+        graphics.blit(GuiPipeline.TEXTURED, CreateWorldScreen.TAB_HEADER_BACKGROUND, 0, 0, 0.0F, 0.0F, width, layout.getHeaderHeight(), 16, 16);
         extractMenuBackground(graphics, 0, layout.getHeaderHeight(), width, height);
     }
 
@@ -578,11 +578,6 @@ public class FixtureScreen extends Screen {
         }
 
         @Override
-        public Component getTabTitle() {
-            return title;
-        }
-
-        @Override
         public Component getTabExtraNarration() {
             return Component.empty();
         }
@@ -633,12 +628,14 @@ public class FixtureScreen extends Screen {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
+            var mouseX = graphics.mouseX();
+            var mouseY = graphics.mouseY();
             int x = getContentRight();
             for (var control : controls.reversed()) {
                 x -= control.getWidth();
                 control.setPosition(x, getContentY());
-                control.extractRenderState(graphics, mouseX, mouseY, partialTick);
+                control.extractRenderState(graphics);
                 x -= GAP;
             }
             int labelWidth = Math.max(20, x - getContentX());
@@ -680,7 +677,7 @@ public class FixtureScreen extends Screen {
         }
 
         @Override
-        public void extractContent(GuiGraphicsExtractor graphics, int mouseX, int mouseY, boolean hovered, float partialTick) {
+        public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
             graphics.centeredText(font, label, getContentXMiddle(), getContentY() + 6, -1);
         }
 

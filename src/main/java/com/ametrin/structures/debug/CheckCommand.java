@@ -1,12 +1,13 @@
 package com.ametrin.structures.debug;
 
 import com.ametrin.structures.util.ASLog;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -14,7 +15,6 @@ import net.minecraft.util.Util;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import org.jspecify.annotations.Nullable;
 
-import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -43,20 +43,20 @@ public final class CheckCommand {
     static LiteralArgumentBuilder<CommandSourceStack> check() {
         return Commands.literal("check")
                 .executes(context -> check(context.getSource(), null))
-                .then(Commands.argument("namespace", StringArgumentType.word())
-                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(
-                                context.getSource().registryAccess().lookupOrThrow(Registries.STRUCTURE).listElementIds()
+                .then(Commands.argument("namespace", StringArgument.word())
+                        .suggests(SuggestionProviders.serverOnly((server, _, builder) -> SuggestionContext.suggest(
+                                server.registryAccess().lookupOrThrow(Registries.STRUCTURE).listElementIds()
                                         .map(key -> key.identifier().getNamespace())
                                         .distinct(),
-                                builder))
-                        .executes(context -> check(context.getSource(), StringArgumentType.getString(context, "namespace"))));
+                                builder)))
+                        .executes(context -> check(context.getSource(), StringArgument.getString(context, "namespace"))));
     }
 
     private static int check(CommandSourceStack source, @Nullable String namespace) {
         Predicate<Holder.Reference<Structure>> structures = namespace == null
                 ? _ -> true
                 : structure -> structure.key().identifier().getNamespace().equals(namespace);
-        var count = source.registryAccess().lookupOrThrow(Registries.STRUCTURE).listElements().filter(structures).count();
+        var count = source.getServer().registryAccess().lookupOrThrow(Registries.STRUCTURE).listElements().filter(structures).count();
         if (count == 0) {
             source.sendFailure(Component.translatable(Keys.NONE, String.valueOf(namespace)));
             return 0;

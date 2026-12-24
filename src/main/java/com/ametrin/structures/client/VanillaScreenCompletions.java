@@ -6,11 +6,9 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.JigsawBlockEditScreen;
 import net.minecraft.client.gui.screens.inventory.StructureBlockEditScreen;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.level.block.Block;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -19,7 +17,6 @@ import org.jetbrains.annotations.ApiStatus;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
-import java.util.Objects;
 import java.util.function.Supplier;
 
 /// Completes ids in vanilla's structure block and jigsaw block screens, from what the server knows about, and the jigsaw block's final state.
@@ -32,7 +29,7 @@ public final class VanillaScreenCompletions {
     private static final List<CompletedBox> BOXES = List.of(
             new CompletedBox(StructureBlockEditScreen.class, "structure_block.structure_name", () -> keys(ASPayloads.RequestRegistryKeys.STRUCTURE_TEMPLATES)),
             new CompletedBox(JigsawBlockEditScreen.class, "jigsaw_block.pool", () -> keys(Registries.TEMPLATE_POOL.identifier())),
-            new CompletedBox(JigsawBlockEditScreen.class, "jigsaw_block.final_state", () -> Completer.blockState(blocks(), _ -> true)));
+            new CompletedBox(JigsawBlockEditScreen.class, "jigsaw_block.final_state", () -> Completer.blockState(_ -> true)));
 
     private static @Nullable Screen screen;
     private static @Nullable CompletionPopup completions;
@@ -69,15 +66,11 @@ public final class VanillaScreenCompletions {
         return Completer.filtering(() -> RegistryKeyCache.get(registry).stream().map(Identifier::toString).toList());
     }
 
-    private static HolderLookup<Block> blocks() {
-        return Objects.requireNonNull(Minecraft.getInstance().level, "the screen only opens in a level").registryAccess().lookupOrThrow(Registries.BLOCK);
-    }
-
     @SubscribeEvent
     static void onRender(ScreenEvent.Render.Post event) {
         var popup = popupFor(event.getScreen());
         if (popup != null) {
-            popup.extractRenderState(event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
+            popup.extractRenderState(event.getGuiGraphics());
         }
     }
 

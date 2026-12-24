@@ -1,30 +1,14 @@
 package com.ametrin.structures.structure.jigsaw;
 
-import com.ametrin.structures.structure.GenerationContexts;
-import com.ametrin.structures.structure.ExtendedStructure;
-import com.ametrin.structures.structure.ExtendedStructureSettings;
-import com.ametrin.structures.structure.Foundation;
-import com.ametrin.structures.structure.InlineFromStructureProcessor;
-import com.ametrin.structures.structure.TerrainBox;
+import com.ametrin.structures.structure.*;
 import com.ametrin.structures.structure.filter.PlacementFilters;
-import com.ametrin.structures.structure.modular.HeightAnchor;
-import com.ametrin.structures.structure.modular.PieceSource;
-import com.ametrin.structures.structure.modular.PieceSources;
-import com.ametrin.structures.structure.modular.ModularStructure;
-import com.ametrin.structures.structure.modular.ModularStructurePiece;
-import com.ametrin.structures.structure.modular.StartHeight;
-import com.ametrin.structures.structure.modular.TemplateEntry;
+import com.ametrin.structures.structure.modular.*;
 import com.google.gson.JsonParser;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Either;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.JsonOps;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.core.Holder;
-import net.minecraft.core.HolderGetter;
-import net.minecraft.core.HolderSet;
-import net.minecraft.core.Registry;
+import net.minecraft.core.*;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.data.worldgen.ProcessorLists;
@@ -42,24 +26,17 @@ import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
-import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
-import net.minecraft.world.level.levelgen.structure.Structure;
-import net.minecraft.world.level.levelgen.structure.StructurePiece;
-import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
+import net.minecraft.world.level.levelgen.structure.*;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
-import net.minecraft.world.level.levelgen.structure.pools.DimensionPadding;
-import net.minecraft.world.level.levelgen.structure.pools.JigsawJunction;
-import net.minecraft.world.level.levelgen.structure.pools.JigsawPlacement;
-import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
-import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
-import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.pools.*;
+import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasBinding;
 import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
 import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.neoforged.testframework.junit.EphemeralTestServerProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -101,6 +78,13 @@ class JigsawSourceTest {
     @Test
     void aBastionGrowsLikeVanilla(MinecraftServer server) {
         assertGrowsLikeVanilla(server, new JigsawSource.Builder(holder(server, pool("bastion/starts"))).size(6), 33);
+    }
+
+    @Test
+    void theStartPoolGoesThroughTheAliases(MinecraftServer server) {
+        var source = new JigsawSource.Builder(holder(server, HOUSES)).poolAliases(List.of(PoolAliasBinding.direct(HOUSES, TOWN_CENTERS))).size(0).build();
+        var start = assertInstanceOf(PoolElementStructurePiece.class, grow(server, source, 0).getFirst());
+        assertTrue(holder(server, TOWN_CENTERS).value().getShuffledTemplates(RandomSource.create(0)).contains(start.getElement()));
     }
 
     @Test
@@ -206,7 +190,7 @@ class JigsawSourceTest {
     void copiesGoInTheDirectionTurnedWithThePiece(MinecraftServer server) {
         var north = new RepeatedPoolElement(StructurePoolElement.single("igloo/top").apply(StructureTemplatePool.Projection.RIGID), Direction.NORTH, ConstantInt.of(3), 3, List.of());
         var templates = server.getStructureTemplateManager();
-        int depth = templates.getOrCreate(Identifier.withDefaultNamespace("igloo/top")).getSize().getZ();
+        int depth = templates.getOrEmpty(Identifier.withDefaultNamespace("igloo/top")).getSize().getZ();
         assertEquals(new BlockPos(0, 0, -2 * depth), north.copyPosition(templates, BlockPos.ZERO, Rotation.NONE, 2));
         assertEquals(new BlockPos(2 * depth, 0, 0), north.copyPosition(templates, BlockPos.ZERO, Rotation.CLOCKWISE_90, 2));
     }
@@ -250,7 +234,7 @@ class JigsawSourceTest {
 
         private static StructurePoolElement element(MinecraftServer server, String path, String snbt) throws CommandSyntaxException {
             var id = Identifier.fromNamespaceAndPath("test", path);
-            server.getStructureTemplateManager().getOrCreate(id).load(server.registryAccess().lookupOrThrow(Registries.BLOCK), TagParser.parseCompoundFully(snbt));
+            server.getStructureTemplateManager().store(id, StructureTemplate.load(server.registryAccess().lookupOrThrow(Registries.BLOCK), TagParser.parseCompoundFully(snbt)));
             return StructurePoolElement.single(id.toString()).apply(StructureTemplatePool.Projection.RIGID);
         }
     }
@@ -396,7 +380,7 @@ class JigsawSourceTest {
     @Test
     void theSettingsReachTheStartPieceAndAreSavedWithIt(MinecraftServer server) {
         var element = new ExtendedSinglePoolElement(Either.left(Identifier.withDefaultNamespace("igloo/top")), Holder.direct(new StructureProcessorList(List.of())),
-                StructureTemplatePool.Projection.RIGID, Optional.empty(), true, Optional.empty(), TerrainBox.of(1, 0, 1, 2, 1, 2));
+                StructureTemplatePool.Projection.RIGID, Optional.empty(), Optional.empty(), true, Optional.empty(), TerrainBox.of(1, 0, 1, 2, 1, 2));
         var pools = server.registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL);
         var start = Holder.direct(new StructureTemplatePool(pools.getOrThrow(pool("empty")), List.of(Pair.of(element, 1))));
         var settings = new Structure.StructureSettings(HolderSet.empty(), Map.of(), GenerationStep.Decoration.SURFACE_STRUCTURES, TerrainAdjustment.BEARD_THIN);
@@ -410,7 +394,7 @@ class JigsawSourceTest {
         assertEquals(List.of(2, 2, 2), List.of(terrain.getXSpan(), terrain.getYSpan(), terrain.getZSpan()));
         assertEquals(placed.getPosition().getY(), terrain.minY());
         assertEquals(0, placed.getBeardifierGroundLevelDelta());
-        var context = new StructurePieceSerializationContext(server.getResourceManager(), server.registryAccess(), server.getStructureTemplateManager());
+        var context = new StructurePieceSerializationContext(server.registryAccess(), server.getStructureTemplateManager());
         assertEquals(terrain, new ModularStructurePiece(context, placed.createTag(context)).getBeardifierBox());
 
         // A vanilla element without processors gets the structure's and keeps them when saved.
@@ -425,7 +409,7 @@ class JigsawSourceTest {
     void anElementsOwnSettingsReplaceTheStructuresUnlessItInlinesThem(MinecraftServer server) {
         var own = Foundation.of(Blocks.STONE.defaultBlockState(), 4);
         var withFoundation = new ExtendedSinglePoolElement(Either.left(TEMPLE), Holder.direct(new StructureProcessorList(List.of())),
-                StructureTemplatePool.Projection.RIGID, Optional.empty(), true, Optional.of(own), TerrainBox.template());
+                StructureTemplatePool.Projection.RIGID, Optional.empty(), Optional.empty(), true, Optional.of(own), TerrainBox.template());
         assertSame(withFoundation, StructureElements.withStructureSettings(withFoundation, Optional.empty(), Optional.of(Foundation.repeating())));
         var vanilla = StructurePoolElement.single(TEMPLE.toString()).apply(StructureTemplatePool.Projection.RIGID);
         assertSame(vanilla, StructureElements.withStructureSettings(vanilla, Optional.empty(), Optional.of(Foundation.repeating())), "vanilla elements get no foundation");
@@ -442,7 +426,7 @@ class JigsawSourceTest {
         // An element type of its own decides what it takes.
         var replacement = StructurePoolElement.single(TEMPLE.toString()).apply(StructureTemplatePool.Projection.RIGID);
         var deciding = new ExtendedSinglePoolElement(Either.left(TEMPLE), Holder.direct(new StructureProcessorList(List.of())),
-                StructureTemplatePool.Projection.RIGID, Optional.empty(), true, Optional.empty(), TerrainBox.template()) {
+                StructureTemplatePool.Projection.RIGID, Optional.empty(), Optional.empty(), true, Optional.empty(), TerrainBox.template()) {
             @Override
             public StructurePoolElement withStructureSettings(Optional<Holder<StructureProcessorList>> processors, Optional<Foundation> foundation) {
                 return replacement;

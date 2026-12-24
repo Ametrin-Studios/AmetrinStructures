@@ -1,13 +1,13 @@
 package com.ametrin.structures.debug;
 
 import com.ametrin.structures.util.ASLog;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.ResourceKeyArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
@@ -45,15 +45,15 @@ public final class GalleryCommand {
 
     static LiteralArgumentBuilder<CommandSourceStack> gallery() {
         return Commands.literal("gallery")
-                .then(Commands.argument("structure", ResourceKeyArgument.key(Registries.STRUCTURE))
+                .then(Commands.argument("structure", ResourceArgument.resource(Registries.STRUCTURE))
                         .executes(command -> gallery(command, DEFAULT_COUNT))
-                        .then(Commands.argument("count", IntegerArgumentType.integer(1, MAX_COUNT))
-                                .executes(command -> gallery(command, IntegerArgumentType.getInteger(command, "count")))));
+                        .then(Commands.argument("count", IntegerArgument.integer(1, MAX_COUNT))
+                                .executes(command -> gallery(command, IntegerArgument.getInteger(command, "count")))));
     }
 
     private static int gallery(CommandContext<CommandSourceStack> command, int count) throws CommandSyntaxException {
         var source = command.getSource();
-        var structure = ResourceKeyArgument.getStructure(command, "structure");
+        var structure = ResourceArgument.getStructure(command, "structure");
         var name = structure.key().identifier().toString();
         var level = source.getLevel();
         var here = BlockPos.containing(source.getPosition());

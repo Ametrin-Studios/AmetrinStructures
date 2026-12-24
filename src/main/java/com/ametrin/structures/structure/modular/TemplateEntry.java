@@ -38,7 +38,8 @@ public record TemplateEntry(StructurePoolElement element, BlockPos offset) {
         return new TemplateEntry(new Template(template, Optional.empty(), TerrainBox.template()).element(), BlockPos.ZERO);
     }
 
-    private record Template(Identifier template, Optional<Holder<StructureProcessorList>> processors, TerrainBox terrainBox) {
+    private record Template(Identifier template, Optional<Holder<StructureProcessorList>> processors,
+                            TerrainBox terrainBox) {
         static final MapCodec<Template> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
                         Identifier.CODEC.fieldOf("template").forGetter(Template::template),
                         StructureProcessorType.LIST_CODEC.optionalFieldOf("processors").forGetter(Template::processors),
@@ -57,7 +58,7 @@ public record TemplateEntry(StructurePoolElement element, BlockPos offset) {
         }
 
         StructurePoolElement element() {
-            return new ExtendedSinglePoolElement(Either.left(template), processors.orElse(ExtendedSinglePoolElement.NO_PROCESSORS), StructureTemplatePool.Projection.RIGID, Optional.empty(), true, Optional.empty(), terrainBox);
+            return new ExtendedSinglePoolElement(Either.left(template), processors.orElse(ExtendedSinglePoolElement.NO_PROCESSORS), StructureTemplatePool.Projection.RIGID, Optional.empty(), Optional.empty(), true, Optional.empty(), terrainBox);
         }
     }
 

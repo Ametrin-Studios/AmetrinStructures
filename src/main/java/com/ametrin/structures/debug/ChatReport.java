@@ -1,10 +1,10 @@
 package com.ametrin.structures.debug;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -41,8 +41,8 @@ public final class ChatReport {
     /// The `more <report>` subcommand that `[+N more]` runs.
     static LiteralArgumentBuilder<CommandSourceStack> more() {
         return Commands.literal("more")
-                .then(Commands.argument("report", IntegerArgumentType.integer(0))
-                        .executes(command -> more(command.getSource(), IntegerArgumentType.getInteger(command, "report"))));
+                .then(Commands.argument("report", IntegerArgument.integer(0))
+                        .executes(command -> more(command.getSource(), IntegerArgument.getInteger(command, "report"))));
     }
 
     /// @param moreCommand the command that has the [#more()] subcommand, like `/ametrin loot_stats`

@@ -71,8 +71,7 @@ final class TemplateContent {
     }
 
     static TemplateContent capture(ServerLevel level, BlockPos corner, Vec3i size, boolean includeEntities) {
-        var template = new StructureTemplate();
-        template.fillFromWorld(level, corner, size, includeEntities, List.of(Blocks.STRUCTURE_VOID, ASBlocks.TEMPLATE_LINK.get()));
+        var template = StructureTemplate.createFromWorld(level, corner, size, "?", includeEntities, List.of(Blocks.STRUCTURE_VOID, ASBlocks.TEMPLATE_LINK.get()));
         return new TemplateContent(level, template);
     }
 
@@ -80,8 +79,7 @@ final class TemplateContent {
     ///
     /// @throws IllegalArgumentException when it has several palettes, because a build can only show one
     static TemplateContent read(ServerLevel level, CompoundTag saved) {
-        var template = new StructureTemplate();
-        template.load(level.registryAccess().lookupOrThrow(Registries.BLOCK), upgrade(level, saved));
+        var template = StructureTemplate.load(level.registryAccess().lookupOrThrow(Registries.BLOCK), upgrade(level, saved));
         if (template.palettes.size() > 1) {
             throw new IllegalArgumentException("the template has " + template.palettes.size() + " palettes");
         }

@@ -90,7 +90,7 @@ public abstract class TemplateElementBuilder<B extends TemplateElementBuilder<B>
         var processFoam = this.processFoam;
         var foundation = this.foundation;
         var terrainBox = this.terrainBox;
-        return projection -> new ExtendedSinglePoolElement(Either.left(template), processors, projection, liquidSettings, processFoam, foundation, terrainBox);
+        return projection -> new ExtendedSinglePoolElement(Either.left(template), processors, projection, liquidSettings, Optional.empty(), processFoam, foundation, terrainBox);
     }
 
     @SuppressWarnings("unchecked")

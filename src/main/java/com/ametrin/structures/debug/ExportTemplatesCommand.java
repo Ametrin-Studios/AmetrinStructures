@@ -3,11 +3,12 @@ package com.ametrin.structures.debug;
 import com.ametrin.structures.link.TemplateBackups;
 import com.ametrin.structures.link.TemplateResources;
 import com.ametrin.structures.util.ASLog;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.network.chat.Component;
@@ -57,9 +58,9 @@ public final class ExportTemplatesCommand {
         }
         return Optional.of(Commands.literal("export_templates")
                 .executes(context -> export(context.getSource(), roots, null))
-                .then(Commands.argument("namespace", StringArgumentType.word())
-                        .suggests((context, builder) -> SharedSuggestionProvider.suggest(savedNamespaces(context.getSource().getServer()), builder))
-                        .executes(context -> export(context.getSource(), roots, StringArgumentType.getString(context, "namespace")))));
+                .then(Commands.argument("namespace", StringArgument.word())
+                        .suggests(SuggestionProviders.serverOnly((server, _, builder) -> SuggestionContext.suggest(savedNamespaces(server), builder)))
+                        .executes(context -> export(context.getSource(), roots, StringArgument.getString(context, "namespace")))));
     }
 
     /// What an export did.

@@ -41,6 +41,7 @@ public class ExtendedSinglePoolElement extends SinglePoolElement implements Stru
                             .forGetter(element -> element.processors),
                     projectionCodec(),
                     overrideLiquidSettingsCodec(),
+                    cornerConstraintCodec(),
                     Codec.BOOL.optionalFieldOf("process_foam", true).forGetter(element -> element.processFoam),
                     Foundation.CODEC.optionalFieldOf("foundation").forGetter(element -> element.foundation),
                     TerrainBox.CODEC.optionalFieldOf("terrain_box", TerrainBox.template()).forGetter(element -> element.terrainBox))
@@ -60,10 +61,11 @@ public class ExtendedSinglePoolElement extends SinglePoolElement implements Stru
             Holder<StructureProcessorList> processors,
             StructureTemplatePool.Projection projection,
             Optional<LiquidSettings> overrideLiquidSettings,
+            Optional<CornerConstraint> cornerConstraint,
             boolean processFoam,
             Optional<Foundation> foundation,
             TerrainBox terrainBox) {
-        super(template, processors, projection, overrideLiquidSettings);
+        super(template, processors, projection, overrideLiquidSettings, cornerConstraint);
         this.processFoam = processFoam;
         this.foundation = foundation;
         this.terrainBox = terrainBox;
@@ -86,7 +88,7 @@ public class ExtendedSinglePoolElement extends SinglePoolElement implements Stru
             return false;
         }
         var settings = getSettings(rotation, chunkBox, liquidSettings, keepJigsaws);
-        FixtureGeneration.process(null, template.map(templates::getOrCreate, loaded -> loaded), position, settings, chunkBox, random, level, generator);
+        FixtureGeneration.process(null, template.map(templates::getOrEmpty, loaded -> loaded), position, settings, chunkBox, random, level, generator);
         foundation.ifPresent(value -> value.placeUnder(level, getBoundingBox(templates, position, rotation), chunkBox));
         return true;
     }
@@ -123,7 +125,7 @@ public class ExtendedSinglePoolElement extends SinglePoolElement implements Stru
         if (withProcessors == this.processors && withFoundation.equals(this.foundation)) {
             return this;
         }
-        return new ExtendedSinglePoolElement(template, withProcessors, getProjection(), overrideLiquidSettings, processFoam, withFoundation, terrainBox);
+        return new ExtendedSinglePoolElement(template, withProcessors, getProjection(), overrideLiquidSettings, getCornerConstraint(), processFoam, withFoundation, terrainBox);
     }
 
     @Override

@@ -30,7 +30,7 @@ public class RemoveFoamProcessor implements StructureProcessor {
     public RemoveFoamProcessor(BlockState fill) {
         this.fill = fill;
         // Compared by type, since tags aren't bound yet when the constants are created.
-        this.waterFilled = fill.getFluidState().getType().isSame(Fluids.WATER);
+        this.waterFilled = fill.getFluidState().is(Fluids.WATER);
     }
 
     public BlockState fill() {
@@ -38,7 +38,7 @@ public class RemoveFoamProcessor implements StructureProcessor {
     }
 
     @Override
-    public StructureTemplate.@Nullable StructureBlockInfo process(LevelReader level, BlockPos targetPosition, BlockPos referencePos, StructureTemplate.StructureBlockInfo original, StructureTemplate.StructureBlockInfo current, StructurePlaceSettings settings, @Nullable StructureTemplate template) {
+    public StructureTemplate.@Nullable StructureBlockInfo processBlock(LevelReader level, BlockPos targetPosition, BlockPos referencePos, StructureTemplate.StructureBlockInfo original, StructureTemplate.StructureBlockInfo current, StructurePlaceSettings settings, @Nullable StructureTemplate template) {
         var state = current.state();
         if (FoamBlock.isFoam(state)) {
             var replacement = state.getBlock() instanceof FoamBlock foam ? foam.replacementState().orElse(fill) : fill;

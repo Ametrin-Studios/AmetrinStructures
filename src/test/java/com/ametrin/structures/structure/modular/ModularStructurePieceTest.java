@@ -3,8 +3,8 @@ package com.ametrin.structures.structure.modular;
 import com.ametrin.structures.structure.InlineFromStructureProcessor;
 import com.ametrin.structures.structure.TerrainBox;
 import com.ametrin.structures.structure.jigsaw.ExtendedSinglePoolElement;
-import com.mojang.datafixers.util.Either;
 import com.google.gson.JsonParser;
+import com.mojang.datafixers.util.Either;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -17,17 +17,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
-import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePieceSerializationContext;
-import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.EmptyPoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.JigsawJunction;
+import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
-import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.*;
 import net.neoforged.testframework.junit.EphemeralTestServerProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -70,7 +65,7 @@ class ModularStructurePieceTest {
         piece.addJunction(junction);
         assertEquals(TerrainAdjustment.NONE, piece.getTerrainAdjustment());
         assertEquals(List.of(), piece.getBeardifierJunctions());
-        var context = new StructurePieceSerializationContext(server.getResourceManager(), server.registryAccess(), server.getStructureTemplateManager());
+        var context = new StructurePieceSerializationContext(server.registryAccess(), server.getStructureTemplateManager());
         assertEquals(TerrainAdjustment.NONE, new ModularStructurePiece(context, piece.createTag(context)).getTerrainAdjustment());
     }
 
@@ -97,7 +92,7 @@ class ModularStructurePieceTest {
 
     @Test
     void theTerrainSettingsAndTheStructuresProcessorsAreSavedWithThePiece(MinecraftServer server) {
-        var context = new StructurePieceSerializationContext(server.getResourceManager(), server.registryAccess(), server.getStructureTemplateManager());
+        var context = new StructurePieceSerializationContext(server.registryAccess(), server.getStructureTemplateManager());
         var sunk = createPiece(server, new BlockPos(0, -4, 0));
         var reloadedSunk = new ModularStructurePiece(context, sunk.createTag(context));
         assertEquals(4, reloadedSunk.getBeardifierGroundLevelDelta());
@@ -169,7 +164,7 @@ class ModularStructurePieceTest {
     private static ModularStructurePiece createPiece(
             MinecraftServer server, BlockPos offset, Rotation rotation, TerrainBox terrainBox,
             Optional<Holder<StructureProcessorList>> processors, Optional<Holder<StructureProcessorList>> structureProcessors) {
-        var element = new ExtendedSinglePoolElement(Either.left(TEMPLATE), processors.orElse(ExtendedSinglePoolElement.NO_PROCESSORS), StructureTemplatePool.Projection.RIGID, Optional.empty(), true, Optional.empty(), terrainBox);
+        var element = new ExtendedSinglePoolElement(Either.left(TEMPLATE), processors.orElse(ExtendedSinglePoolElement.NO_PROCESSORS), StructureTemplatePool.Projection.RIGID, Optional.empty(), Optional.empty(), true, Optional.empty(), terrainBox);
         return ModularStructurePiece.create(server.getStructureTemplateManager(), new TemplateEntry(element, offset), ORIGIN, rotation,
                 TerrainAdjustment.BEARD_THIN, LiquidSettings.IGNORE_WATERLOGGING, structureProcessors, Optional.empty());
     }

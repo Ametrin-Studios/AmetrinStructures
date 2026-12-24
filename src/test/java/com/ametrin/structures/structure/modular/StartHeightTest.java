@@ -5,7 +5,6 @@ import com.mojang.serialization.JsonOps;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.heightproviders.ConstantHeight;
 import org.junit.jupiter.api.Test;
 
@@ -69,6 +68,6 @@ class StartHeightTest {
     /// Only absolute and heightmap anchors here, which never read the world.
     @SuppressWarnings("DataFlowIssue")
     private static OptionalInt sample(StartHeight height, RandomSource random) {
-        return height.sample(random, (WorldGenerationContext) null, TERRAIN);
+        return height.sample(random, null, TERRAIN);
     }
 }

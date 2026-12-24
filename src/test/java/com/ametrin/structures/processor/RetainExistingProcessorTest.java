@@ -47,7 +47,7 @@ class RetainExistingProcessorTest {
 
     private static @Nullable BlockState process(RetainExistingProcessor processor, BlockState template, BlockState world) {
         var info = new StructureTemplate.StructureBlockInfo(BlockPos.ZERO, template, (CompoundTag) null);
-        var result = processor.process(level(world), BlockPos.ZERO, BlockPos.ZERO, info, info, new StructurePlaceSettings(), null);
+        var result = processor.processBlock(level(world), BlockPos.ZERO, BlockPos.ZERO, info, info, new StructurePlaceSettings(), null);
         return result == null ? null : result.state();
     }
 

@@ -115,8 +115,7 @@ public final class StructureTemplateUpdater implements DataProvider {
 
     // Load and save the template like vanilla's StructureUpdater. That rebuilds the palette and stamps the current version.
     private static CompoundTag update(CompoundTag tag, int version) {
-        var template = new StructureTemplate();
-        template.load(BuiltInRegistries.BLOCK, DataFixTypes.STRUCTURE.updateToCurrentVersion(DataFixers.getDataFixer(), tag, version));
+        var template = StructureTemplate.load(BuiltInRegistries.BLOCK, DataFixTypes.STRUCTURE.updateToCurrentVersion(DataFixers.getDataFixer(), tag, version));
         return template.save(new CompoundTag());
     }
 

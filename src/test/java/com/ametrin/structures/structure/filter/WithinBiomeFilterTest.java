@@ -61,7 +61,7 @@ class WithinBiomeFilterTest {
     }
 
     /// Plains everywhere except `pocket`, a quart cell of desert; remembers every cell asked for.
-    private static final class RecordingSource extends BiomeSource implements BiomeResolver {
+    private static final class RecordingSource extends BiomeSource implements NoiseBiomeResolver {
         private final Holder<Biome> plains;
         private final Holder<Biome> desert;
         private final @Nullable BlockPos pocket;
@@ -84,7 +84,7 @@ class WithinBiomeFilterTest {
         }
 
         @Override
-        public BiomeResolver createResolver(Climate.Sampler sampler) {
+        public NoiseBiomeResolver createResolver(Climate.Sampler sampler) {
             return this;
         }
 

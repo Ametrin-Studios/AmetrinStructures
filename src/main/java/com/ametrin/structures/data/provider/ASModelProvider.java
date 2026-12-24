@@ -1,6 +1,5 @@
 package com.ametrin.structures.data.provider;
 
-import com.ametrin.structures.AmetrinStructures;
 import com.ametrin.structures.fixture.FixtureBlock;
 import com.ametrin.structures.link.TemplateLinkBlock;
 import com.ametrin.structures.registry.ASBlocks;
@@ -18,7 +17,7 @@ import net.minecraft.world.level.block.Block;
 
 public class ASModelProvider extends ModelProvider {
     public ASModelProvider(PackOutput output) {
-        super(output, AmetrinStructures.MOD_ID);
+        super(output);
     }
 
     @Override

@@ -5,7 +5,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
 
 import java.util.Optional;
 
@@ -55,13 +54,13 @@ public sealed interface HeightAnchor {
         return heightmap(Heightmap.Types.OCEAN_FLOOR_WG, offset, mode);
     }
 
-    int resolve(WorldGenerationContext world, Terrain terrainSampler);
+    int resolve(VerticalAnchor.Context context, Terrain terrainSampler);
 
     /// The lowest Y [#resolve] can return.
-    int lowest(WorldGenerationContext world);
+    int lowest(VerticalAnchor.Context context);
 
     /// The highest Y [#resolve] can return.
-    int highest(WorldGenerationContext world);
+    int highest(VerticalAnchor.Context context);
 
     Optional<Heightmap.Types> heightmap();
 
@@ -73,18 +72,18 @@ public sealed interface HeightAnchor {
 
     record Fixed(VerticalAnchor anchor) implements HeightAnchor {
         @Override
-        public int resolve(WorldGenerationContext world, Terrain terrainSampler) {
-            return anchor.resolveY(world);
+        public int resolve(VerticalAnchor.Context context, Terrain terrainSampler) {
+            return anchor.resolveY(context);
         }
 
         @Override
-        public int lowest(WorldGenerationContext world) {
-            return anchor.resolveY(world);
+        public int lowest(VerticalAnchor.Context context) {
+            return anchor.resolveY(context);
         }
 
         @Override
-        public int highest(WorldGenerationContext world) {
-            return anchor.resolveY(world);
+        public int highest(VerticalAnchor.Context context) {
+            return anchor.resolveY(context);
         }
 
         @Override
@@ -101,19 +100,19 @@ public sealed interface HeightAnchor {
                 .apply(instance, OnHeightmap::new));
 
         @Override
-        public int resolve(WorldGenerationContext world, Terrain terrainSampler) {
+        public int resolve(VerticalAnchor.Context context, Terrain terrainSampler) {
             return terrainSampler.height(type, mode) + offset;
         }
 
         // A heightmap ranges from the bottom of the world to one above its top.
         @Override
-        public int lowest(WorldGenerationContext world) {
-            return world.getMinGenY() + offset;
+        public int lowest(VerticalAnchor.Context context) {
+            return context.minY() + offset;
         }
 
         @Override
-        public int highest(WorldGenerationContext world) {
-            return world.getMinGenY() + world.getGenDepth() + offset;
+        public int highest(VerticalAnchor.Context context) {
+            return context.minY() + context.height() + offset;
         }
 
         @Override

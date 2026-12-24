@@ -54,7 +54,6 @@ final class ExampleStructures {
                     .foundation()
                     .filterFlatness(3)
                     .filterMaxWaterDepth(1)
-                    .filterGroundCheck(BlockTags.DIRT)
                     .biomes(BiomeTags.IS_FOREST)));
 
     // One of several templates, at a random height between just above bedrock and well below the surface.

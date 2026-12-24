@@ -1,7 +1,6 @@
 package com.ametrin.structures.structure;
 
 import net.minecraft.core.Holder;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.ChunkPos;
@@ -12,6 +11,7 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.FixedBiomeSource;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.DebugLevelSource;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
@@ -23,23 +23,23 @@ import java.util.function.Predicate;
 public final class GenerationContexts {
     private GenerationContexts() {}
 
-    /// On a debug generator, which has no terrain, over plains.
+    /// On a debug generator, which has no terrain, over plains. Its surface is at Y 0.
     public static Structure.GenerationContext overPlains(MinecraftServer server, long seed, Predicate<Holder<Biome>> validBiome) {
         var plains = server.registryAccess().lookupOrThrow(Registries.BIOME).getOrThrow(Biomes.PLAINS);
-        return create(server, new DebugLevelSource(plains), new FixedBiomeSource(plains), seed, validBiome);
+        var generator = new DebugLevelSource(plains) {
+            @Override
+            public int getFirstFreeHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor heightAccessor, RandomState randomState) {
+                return 0;
+            }
+        };
+        return create(server, generator, new FixedBiomeSource(plains), seed, validBiome);
     }
 
     public static Structure.GenerationContext create(
             MinecraftServer server, ChunkGenerator generator, BiomeSource biomes, long seed, Predicate<Holder<Biome>> validBiome) {
-        return create(server, server.registryAccess(), generator, biomes, seed, validBiome);
-    }
-
-    /// @param registries what the structure sees, the noise settings still come from the server
-    public static Structure.GenerationContext create(
-            MinecraftServer server, RegistryAccess registries, ChunkGenerator generator, BiomeSource biomes, long seed, Predicate<Holder<Biome>> validBiome) {
-        var serverRegistries = server.registryAccess();
-        var settings = serverRegistries.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
-        var randomState = RandomState.create(serverRegistries.lookupOrThrow(Registries.NOISE), seed, settings);
+        var registries = server.registryAccess();
+        var settings = registries.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
+        var randomState = RandomState.createForTesting(registries.lookupOrThrow(Registries.NOISE), seed, settings);
         return new Structure.GenerationContext(
                 registries,
                 generator,

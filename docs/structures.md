@@ -164,7 +164,6 @@ Filters run in order once the structure has a start height, and the structure on
 
 - `filterFlatness(maxVariance)` skips spots where the ground under the footprint varies by more than `maxVariance` blocks. An optional margin widens the measured area, or narrows it when negative. Use sparingly.
 - `filterHeightRange(min, max)` requires a start Y between two absolute Ys. For heights relative to the terrain, add a `PlacementFilters.HeightRange` with height anchors through `filter(...)`. With `Check.BOX` it compares the footprint's lowest block with the minimum and its highest with the maximum.
-- `filterGroundCheck(tag)` requires the block below the origin to be in the tag.
 - `filterSubmerged(minDepth)` requires at least `minDepth` blocks of fluid above the structure.
 - `filterWaterDepth(min, max)`, `filterMinWaterDepth(...)` and `filterMaxWaterDepth(...)` limit how deep the water under the structure is. Dry land is depth 0.
 - `filterWithinBiome()` requires the whole structure to be in its biomes, not just the origin. An optional margin widens the checked area.
@@ -267,7 +266,6 @@ A template entry places a template, with optional `processors` and `terrain_box`
 |---|---|
 | `ametrin_structures:flatness` | `max_variance`, `margin` |
 | `ametrin_structures:height_range` | `min` and `max`, each a Y or a height anchor, `check` is `origin` (default) or `box` |
-| `ametrin_structures:ground_check` | `blocks`, a block tag |
 | `ametrin_structures:submerged` | `min_depth` |
 | `ametrin_structures:water_depth` | `min`, `max` |
 | `ametrin_structures:within_biome` | `biomes`, defaults to the structure's, `margin` |

@@ -9,15 +9,17 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 import org.jspecify.annotations.Nullable;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -83,10 +85,16 @@ public abstract class ExtendedStructure extends Structure {
         return layOut(context, Timer.NONE).left().map(candidate -> withProcessors(candidate.stub().get()));
     }
 
-    // A structure outside any set counts as picked.
     private boolean isPickedFirst(GenerationContext context) {
-        var sets = containingSets(context.registryAccess());
-        return sets.isEmpty() || sets.stream().anyMatch(set -> StructureSetOrder.of(set, context.seed(), context.chunkPos()).getFirst().structure().value() == this);
+        // The context only offers getters, which can't list the structure sets.
+        var server = Objects.requireNonNull(ServerLifecycleHooks.getCurrentServer(), "structures only generate on a server");
+        return isPickedFirst(server.registryAccess(), context.seed(), context.chunkPos());
+    }
+
+    // A structure outside any set counts as picked.
+    boolean isPickedFirst(RegistryAccess registries, long seed, ChunkPos chunk) {
+        var sets = containingSets(registries);
+        return sets.isEmpty() || sets.stream().anyMatch(set -> StructureSetOrder.of(set, seed, chunk).getFirst().structure().value() == this);
     }
 
     private List<StructureSet> containingSets(RegistryAccess registries) {
@@ -140,7 +148,8 @@ public abstract class ExtendedStructure extends Structure {
     }
 
     private void applyProcessors(StructurePiecesBuilder builder) {
-        for (var piece : builder.build().pieces()) {
+        if(builder.isEmpty()) return;
+        for (var piece : builder.buildOrThrow().pieces()) {
             if (piece instanceof ExtendedTemplateStructurePiece template) {
                 template.setStructureProcessors(processors());
             }
@@ -197,7 +206,7 @@ public abstract class ExtendedStructure extends Structure {
         int bottom = QuartPos.fromBlock(minY);
         int top = QuartPos.fromBlock(maxY);
         // Outward from sea level, where most structures start, so a valid biome is usually found with the first samples.
-        int start = Mth.clamp(QuartPos.fromBlock(context.chunkGenerator().getSeaLevel()), bottom, top);
+        int start = Math.clamp(QuartPos.fromBlock(context.chunkGenerator().getSeaLevel()), bottom, top);
         for (int distance = 0; start - distance >= bottom || start + distance <= top; distance++) {
             if (start + distance <= top && isValidBiome(context, quartX, start + distance, quartZ)
                     || distance > 0 && start - distance >= bottom && isValidBiome(context, quartX, start - distance, quartZ)) {
@@ -209,6 +218,6 @@ public abstract class ExtendedStructure extends Structure {
 
     private static boolean isValidBiome(GenerationContext context, int quartX, int quartY, int quartZ) {
         // based on GenerationContext#isValidBiome, which takes a finished stub.
-        return context.validBiome().test(context.biomeResolver().getNoiseBiome(quartX, quartY, quartZ));
+        return context.validBiome().test(context.noiseBiomeResolver().getNoiseBiome(quartX, quartY, quartZ));
     }
 }

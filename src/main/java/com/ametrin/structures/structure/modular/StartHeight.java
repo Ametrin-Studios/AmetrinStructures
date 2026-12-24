@@ -6,7 +6,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.util.InclusiveRange;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
+import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
 
 import java.util.Optional;
@@ -36,22 +36,22 @@ public sealed interface StartHeight {
     }
 
     /// Empty when the lower anchor is above the upper one.
-    OptionalInt sample(RandomSource random, WorldGenerationContext world, HeightAnchor.Terrain terrainSampler);
+    OptionalInt sample(RandomSource random, VerticalAnchor.Context world, HeightAnchor.Terrain terrainSampler);
 
     /// The Ys [#sample] can return. Empty when they're unknown or there are none.
-    Optional<InclusiveRange<Integer>> bounds(WorldGenerationContext world);
+    Optional<InclusiveRange<Integer>> bounds(VerticalAnchor.Context world);
 
     /// The heightmap the structure stands on, if any.
     Optional<Heightmap.Types> groundHeightmap();
 
     record At(HeightAnchor anchor) implements StartHeight {
         @Override
-        public OptionalInt sample(RandomSource random, WorldGenerationContext world, HeightAnchor.Terrain terrainSampler) {
+        public OptionalInt sample(RandomSource random, VerticalAnchor.Context world, HeightAnchor.Terrain terrainSampler) {
             return OptionalInt.of(anchor.resolve(world, terrainSampler));
         }
 
         @Override
-        public Optional<InclusiveRange<Integer>> bounds(WorldGenerationContext world) {
+        public Optional<InclusiveRange<Integer>> bounds(VerticalAnchor.Context world) {
             return Optional.of(new InclusiveRange<>(anchor.lowest(world), anchor.highest(world)));
         }
 
@@ -68,14 +68,14 @@ public sealed interface StartHeight {
                 .apply(instance, Between::new));
 
         @Override
-        public OptionalInt sample(RandomSource random, WorldGenerationContext world, HeightAnchor.Terrain terrainSampler) {
+        public OptionalInt sample(RandomSource random, VerticalAnchor.Context world, HeightAnchor.Terrain terrainSampler) {
             int low = min.resolve(world, terrainSampler);
             int high = max.resolve(world, terrainSampler);
             return low > high ? OptionalInt.empty() : OptionalInt.of(random.nextIntBetweenInclusive(low, high));
         }
 
         @Override
-        public Optional<InclusiveRange<Integer>> bounds(WorldGenerationContext world) {
+        public Optional<InclusiveRange<Integer>> bounds(VerticalAnchor.Context world) {
             int low = min.lowest(world);
             int high = max.highest(world);
             return low > high ? Optional.empty() : Optional.of(new InclusiveRange<>(low, high));
@@ -89,12 +89,12 @@ public sealed interface StartHeight {
 
     record Provider(HeightProvider provider) implements StartHeight {
         @Override
-        public OptionalInt sample(RandomSource random, WorldGenerationContext world, HeightAnchor.Terrain terrainSampler) {
+        public OptionalInt sample(RandomSource random, VerticalAnchor.Context world, HeightAnchor.Terrain terrainSampler) {
             return OptionalInt.of(provider.sample(random, world));
         }
 
         @Override
-        public Optional<InclusiveRange<Integer>> bounds(WorldGenerationContext world) {
+        public Optional<InclusiveRange<Integer>> bounds(VerticalAnchor.Context world) {
             return Optional.empty();
         }
 

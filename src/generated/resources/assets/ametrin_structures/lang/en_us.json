@@ -105,7 +105,6 @@
   "commands.ametrin_structures.spread.height_at": "%s at %s",
   "commands.ametrin_structures.spread.heights": " Start height: average %s, lowest %s, highest %s",
   "commands.ametrin_structures.spread.invalid_placement": "Not a valid placement: %s",
-  "commands.ametrin_structures.spread.invalid_set": "There is no structure set \"%s\"",
   "commands.ametrin_structures.spread.limited": " Stopped after the nearest %s",
   "commands.ametrin_structures.spread.nearest": " Nearest: %s blocks away at %s",
   "commands.ametrin_structures.spread.no_set": "%s is in no structure set of this dimension, so it never generates here",

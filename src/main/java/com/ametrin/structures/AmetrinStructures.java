@@ -117,8 +117,9 @@ public class AmetrinStructures {
     }
 
     private static void gatherData(GatherDataEvent.Client event) {
-        event.createProvider(ASModelProvider::new);
-        event.createProvider(ASLanguageProvider::new);
-        event.createBlockAndItemTags(ASBlockTagsProvider::new, ASItemTagsProvider::new);
+        event.addProvider(ASModelProvider::new);
+        event.addProvider(ASLanguageProvider::new);
+        event.addProvider(ASBlockTagsProvider::new);
+        event.addProvider(ASItemTagsProvider::new);
     }
 }

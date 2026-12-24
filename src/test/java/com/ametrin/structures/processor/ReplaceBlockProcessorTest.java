@@ -98,6 +98,6 @@ class ReplaceBlockProcessorTest {
 
     @SuppressWarnings("DataFlowIssue") // the processor never reads the level
     private static StructureTemplate.StructureBlockInfo process(ReplaceBlockProcessor processor, StructureTemplate.StructureBlockInfo info) {
-        return processor.process(null, BlockPos.ZERO, BlockPos.ZERO, info, info, new StructurePlaceSettings(), null);
+        return processor.processBlock(null, BlockPos.ZERO, BlockPos.ZERO, info, info, new StructurePlaceSettings(), null);
     }
 }

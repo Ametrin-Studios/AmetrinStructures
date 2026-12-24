@@ -5,8 +5,8 @@ import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import net.minecraft.server.level.ColumnPos;
-import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseColumn;
 import net.minecraft.world.level.levelgen.structure.Structure;
 
 import java.util.EnumMap;
@@ -42,16 +42,12 @@ public final class TerrainSampler {
 
     public int columnHeight(Heightmap.Types type, int x, int z) {
         return heights(type).computeIfAbsent(ColumnPos.asLong(x, z), _ -> {
-            // As the chunk generator measures it: one above the highest block the heightmap counts.
+            // Keep in sync with ChunkGenerator#getFirstFreeHeight.
             var column = column(x, z);
-            var opaque = type.isOpaque();
-            var level = context.heightAccessor();
-            for (int y = level.getMaxY(); y >= level.getMinY(); y--) {
-                if (opaque.test(column.getBlock(y))) {
-                    return y + 1;
-                }
-            }
-            return level.getMinY();
+            return switch (type) {
+                case WORLD_SURFACE, WORLD_SURFACE_WG -> column.topBlockY() + 1;
+                default -> column.findTopSolidBlockY() + 1;
+            };
         });
     }
 

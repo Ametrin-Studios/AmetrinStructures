@@ -27,7 +27,7 @@ public final class StructureElements {
         if (element.getClass() == ListPoolElement.class) {
             var list = (ListPoolElement) element;
             var children = list.getElements().stream().map(child -> withStructureSettings(child, processors, foundation)).toList();
-            return children.equals(list.getElements()) ? list : new ListPoolElement(children, list.getProjection());
+            return children.equals(list.getElements()) ? list : new ListPoolElement(children, list.getProjection(), list.getCornerConstraint());
         }
         if (!(element instanceof SinglePoolElement single)) {
             return element;
@@ -37,10 +37,10 @@ public final class StructureElements {
             return element;
         }
         if (element.getClass() == SinglePoolElement.class) {
-            return new SinglePoolElement(single.template, withProcessors, single.getProjection(), single.overrideLiquidSettings);
+            return new SinglePoolElement(single.template, withProcessors, single.getProjection(), single.overrideLiquidSettings, single.getCornerConstraint());
         }
         if (element.getClass() == LegacySinglePoolElement.class) {
-            return new LegacySinglePoolElement(single.template, withProcessors, single.getProjection(), single.overrideLiquidSettings);
+            return new LegacySinglePoolElement(single.template, withProcessors, single.getProjection(), single.overrideLiquidSettings, single.getCornerConstraint());
         }
         return element;
     }

@@ -1,14 +1,16 @@
 package com.ametrin.structures.client;
 
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContextBuilder;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import net.minecraft.client.Minecraft;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.commands.suggestions.SuggestionContext;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Locale;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -40,8 +42,8 @@ interface Completer {
         };
     }
 
-    static Completer blockState(HolderLookup<Block> blocks, Predicate<String> block) {
-        return value -> BlockStateParser.fillSuggestions(blocks, new SuggestionsBuilder(value, 0), false, false)
+    static Completer blockState(Predicate<String> block) {
+        return value -> blockStateSuggestions(value)
                 .join()
                 .getList()
                 .stream()
@@ -49,6 +51,18 @@ interface Completer {
                 .filter(completion -> !completion.result().equals(value))
                 .filter(completion -> value.contains("[") || block.test(completion.result()))
                 .toList();
+    }
+
+    private static CompletableFuture<Suggestions> blockStateSuggestions(String value) {
+        var source = Objects.requireNonNull(Minecraft.getInstance().getConnection(), "the screens only open in a level").getSuggestionsProvider();
+        // The parser only reads the source, so the rest of the context can be empty.
+        var dispatcher = new CommandDispatcher<SuggestionContext>();
+        var context = new CommandContextBuilder<>(dispatcher, source, dispatcher.getRoot(), 0).build(value);
+        try {
+            return BlockStateParser.fillSuggestions(context, new SuggestionsBuilder(value, 0), false, false);
+        } catch (CommandSyntaxException _) {
+            return Suggestions.empty();
+        }
     }
 
     record Completion(String label, String result) {

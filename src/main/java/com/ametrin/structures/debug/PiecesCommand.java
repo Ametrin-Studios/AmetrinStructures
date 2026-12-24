@@ -1,14 +1,14 @@
 package com.ametrin.structures.debug;
 
 import com.ametrin.structures.util.ASLog;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.ResourceKeyArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.ResourceArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
@@ -22,8 +22,8 @@ import net.minecraft.world.level.block.JigsawBlock;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import org.jspecify.annotations.Nullable;
 
@@ -58,10 +58,10 @@ public final class PiecesCommand {
     static LiteralArgumentBuilder<CommandSourceStack> pieces() {
         return Commands.literal("pieces")
                 .then(ChatReport.more())
-                .then(Commands.argument("structure", ResourceKeyArgument.key(Registries.STRUCTURE))
+                .then(Commands.argument("structure", ResourceArgument.resource(Registries.STRUCTURE))
                         .executes(command -> pieces(command, DEFAULT_LAYOUTS))
-                        .then(Commands.argument("layouts", IntegerArgumentType.integer(1, MAX_LAYOUTS))
-                                .executes(command -> pieces(command, IntegerArgumentType.getInteger(command, "layouts")))));
+                        .then(Commands.argument("layouts", IntegerArgument.integer(1, MAX_LAYOUTS))
+                                .executes(command -> pieces(command, IntegerArgument.getInteger(command, "layouts")))));
     }
 
     /// @param pieces      how often each piece is used, see [StructureLayouts#name]
@@ -163,7 +163,7 @@ public final class PiecesCommand {
 
     private static int pieces(CommandContext<CommandSourceStack> command, int count) throws CommandSyntaxException {
         var source = command.getSource();
-        var structure = ResourceKeyArgument.getStructure(command, "structure");
+        var structure = ResourceArgument.getStructure(command, "structure");
         var name = structure.key().identifier().toString();
         var level = source.getLevel();
         var chunk = ChunkPos.containing(BlockPos.containing(source.getPosition()));

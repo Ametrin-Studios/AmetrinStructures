@@ -1,7 +1,7 @@
 package com.ametrin.structures.debug;
 
 import com.mojang.brigadier.CommandDispatcher;
-import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -11,14 +11,14 @@ public final class StructuresCommand {
     private StructuresCommand() {}
 
     public static void register(RegisterCommandsEvent event) {
-        register(event.getDispatcher(), event.getBuildContext());
+        register(event.getDispatcher());
     }
 
-    static void register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context) {
+    static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         // The permission checks are on `structures` and `loot_stats`, not the shared root. Brigadier merges nodes registered twice
         // and keeps the first requirement, so a check on the root would also apply to the API's commands.
         var structures = Commands.literal("structures")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(SpreadCommand.spread())
                 .then(SpreadCommand.visit())
                 .then(CheckCommand.check())
@@ -26,6 +26,6 @@ public final class StructuresCommand {
                 .then(GalleryCommand.gallery())
                 .then(SaveStructuresCommand.saveStructures());
         ExportTemplatesCommand.exportTemplates().ifPresent(structures::then);
-        dispatcher.register(Commands.literal("ametrin").then(structures).then(LootStatsCommand.lootStats(context)));
+        dispatcher.register(Commands.literal("ametrin").then(structures).then(LootStatsCommand.lootStats()));
     }
 }

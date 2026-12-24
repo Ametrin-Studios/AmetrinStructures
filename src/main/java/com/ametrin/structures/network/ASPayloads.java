@@ -9,6 +9,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -126,7 +127,7 @@ public final class ASPayloads {
 
         public static final StreamCodec<ByteBuf, UpdateTemplateLink> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, UpdateTemplateLink::pos,
-                ByteBufCodecs.fromCodec(LinkSettings.CODEC), UpdateTemplateLink::settings,
+                ByteBufCodecs.fromCodec(LinkSettings.CODEC, NbtAccounter::defaultQuota), UpdateTemplateLink::settings,
                 UpdateTemplateLink::new);
 
         @Override
@@ -144,9 +145,9 @@ public final class ASPayloads {
 
         public static final StreamCodec<ByteBuf, RunLinkAction> STREAM_CODEC = StreamCodec.composite(
                 BlockPos.STREAM_CODEC, RunLinkAction::pos,
-                ByteBufCodecs.fromCodec(LinkAction.CODEC), RunLinkAction::action,
+                ByteBufCodecs.fromCodec(LinkAction.CODEC, NbtAccounter::defaultQuota), RunLinkAction::action,
                 ByteBufCodecs.STRING_UTF8, RunLinkAction::template,
-                ByteBufCodecs.fromCodec(LinkStatus.CODEC), RunLinkAction::expected,
+                ByteBufCodecs.fromCodec(LinkStatus.CODEC, NbtAccounter::defaultQuota), RunLinkAction::expected,
                 RunLinkAction::new);
 
         @Override

@@ -45,7 +45,7 @@ public class FoamBlock extends Block {
     }
 
     public static boolean isFoam(BlockState state) {
-        return state.getBlock() instanceof FoamBlock || state.is(ASTags.Blocks.FOAM);
+        return state.getBlock() instanceof FoamBlock || state.is(ASTags.BlockItems.FOAM.block());
     }
 
     public static void dissolve(Level level, BlockPos pos) {
@@ -132,7 +132,7 @@ public class FoamBlock extends Block {
     protected boolean canBeReplaced(BlockState state, BlockPlaceContext context) {
         // Placing a block into foam replaces it, unless the player aims at the foam itself.
         var player = context.getPlayer();
-        return player == null || !player.isSecondaryUseActive() && !context.getItemInHand().is(ASTags.Items.FOAM);
+        return player == null || !player.isSecondaryUseActive() && !context.getItemInHand().is(ASTags.BlockItems.FOAM.item());
     }
 
     @Override
@@ -140,7 +140,7 @@ public class FoamBlock extends Block {
         // Regions that become different blocks keep a visible border.
         return adjacentState.getBlock() instanceof FoamBlock other
                 ? other.replacementState.equals(replacementState)
-                : adjacentState.is(ASTags.Blocks.FOAM);
+                : adjacentState.is(ASTags.BlockItems.FOAM.block());
     }
 
     @Override

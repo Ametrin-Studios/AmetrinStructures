@@ -38,7 +38,7 @@ public class ModularStructurePiece extends PoolElementStructurePiece implements 
     public ModularStructurePiece(StructureTemplateManager templates, StructurePoolElement element, BlockPos position, int groundLevelDelta, Rotation rotation, BoundingBox box, LiquidSettings liquidSettings, TerrainAdjustment terrainAdaptation) {
         super(templates, element, position, groundLevelDelta, rotation, box, liquidSettings);
         this.terrain = element instanceof ExtendedSinglePoolElement extended
-                ? extended.terrainBox().fit(terrainAdaptation, extended.template.map(templates::getOrCreate, Function.identity()), groundLevelDelta)
+                ? extended.terrainBox().fit(terrainAdaptation, extended.template.map(templates::getOrEmpty, Function.identity()), groundLevelDelta)
                 : new TerrainFit(terrainAdaptation, Optional.empty(), groundLevelDelta);
     }
 

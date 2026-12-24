@@ -47,7 +47,7 @@ class DimensionExclusionsTest {
         var biomeSource = new CheckerboardColumnBiomeSource(
                 HolderSet.direct(biomes.getOrThrow(Biomes.PLAINS), biomes.getOrThrow(Biomes.SNOWY_PLAINS)), 2);
         var settings = registries.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
-        var randomState = RandomState.create(registries.lookupOrThrow(Registries.NOISE), 0, settings);
+        var randomState = RandomState.createForTesting(registries.lookupOrThrow(Registries.NOISE), 0, settings);
         return ChunkGeneratorStructureState.createForNormal(randomState, 0, new ChunkPos(0, 0), biomeSource, registries.lookupOrThrow(Registries.STRUCTURE_SET));
     }
 }

@@ -2,15 +2,14 @@ package com.ametrin.structures.registry;
 
 import com.ametrin.structures.AmetrinStructures;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BlockItemTagId;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.structure.Structure;
 
 public interface ASTags {
 
     interface Items {
-        TagKey<Item> FOAM = mod("foam");
         TagKey<Item> FOAM_INTERACTABLE = mod("foam_interactable");
         TagKey<Item> FOAM_DISSOLVER = mod("foam_dissolver");
 
@@ -19,11 +18,11 @@ public interface ASTags {
         }
     }
 
-    interface Blocks {
-        TagKey<Block> FOAM = mod("foam");
+    interface BlockItems {
+        BlockItemTagId FOAM = mod("foam");
 
-        private static TagKey<Block> mod(String path) {
-            return ASBlocks.REGISTER.createTagKey(path);
+        private static BlockItemTagId mod(String path) {
+            return new BlockItemTagId(ASBlocks.REGISTER.createTagKey(path), ASItems.REGISTER.createTagKey(path));
         }
     }
 

@@ -30,14 +30,7 @@ public final class RetainExistingProcessor implements StructureProcessor {
     }
 
     @Override
-    public StructureTemplate.@Nullable StructureBlockInfo process(
-            LevelReader level,
-            BlockPos targetPosition,
-            BlockPos referencePos,
-            StructureTemplate.StructureBlockInfo original,
-            StructureTemplate.StructureBlockInfo current,
-            StructurePlaceSettings settings,
-            @Nullable StructureTemplate template) {
+    public StructureTemplate.@Nullable StructureBlockInfo processBlock(LevelReader level, BlockPos targetPosition, BlockPos referencePos, StructureTemplate.StructureBlockInfo original, StructureTemplate.StructureBlockInfo current, StructurePlaceSettings settings, @Nullable StructureTemplate template) {
         if (replaceableOnly && !current.state().canBeReplaced()) {
             return current;
         }

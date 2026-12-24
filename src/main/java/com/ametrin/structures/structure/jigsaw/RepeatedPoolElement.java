@@ -68,7 +68,7 @@ public class RepeatedPoolElement extends StructurePoolElement implements Structu
     /// @param minCount how many copies it needs at least
     /// @param filters  what each copy's spot has to pass
     public RepeatedPoolElement(StructurePoolElement element, Direction direction, IntProvider count, int minCount, List<PlacementFilter> filters) {
-        super(element.getProjection());
+        super(element.getProjection(), element.getCornerConstraint());
         this.element = element;
         this.direction = direction;
         this.count = count;

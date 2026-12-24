@@ -33,7 +33,7 @@ public final class StructureLookup {
                         var startPos = ChunkPos.unpack(reference);
                         if (level instanceof WorldGenRegion region && !region.hasChunk(startPos.x(), startPos.z())) return true;
                         var start = level.getChunk(startPos.x(), startPos.z(), ChunkStatus.STRUCTURE_STARTS).getStartForStructure(entry.getKey());
-                        if (start != null && start.isValid() && start.getBoundingBox().intersects(box)
+                        if (start != null && start.getBoundingBox().intersects(box)
                                 && start.getPieces().stream().anyMatch(piece -> piece.getBoundingBox().intersects(box))) {
                             return true;
                         }
@@ -47,8 +47,8 @@ public final class StructureLookup {
     public static boolean isInsideStructure(WorldGenLevel level, BlockPos pos, Structure structure, boolean pieceGranularity) {
         var manager = structureManager(level);
         return pieceGranularity
-                ? manager.getStructureWithPieceAt(pos.getX(), pos.getY(), pos.getZ(), structure).isValid()
-                : manager.getStructureAt(pos, structure).isValid();
+                ? manager.getStructureWithPieceAt(pos.getX(), pos.getY(), pos.getZ(), structure) != null
+                : manager.getStructureAt(pos, structure) != null;
     }
 
     public static boolean isInsideStructureType(WorldGenLevel level, BlockPos pos, StructureType<?> type, boolean pieceGranularity) {
@@ -62,12 +62,12 @@ public final class StructureLookup {
     private static boolean isInside(WorldGenLevel level, BlockPos pos, boolean pieceGranularity, Predicate<Holder<Structure>> matches) {
         var manager = structureManager(level);
         if (pieceGranularity) {
-            return manager.getStructureWithPieceAt(pos, matches).isValid();
+            return manager.getStructureWithPieceAt(pos, matches) != null;
         }
         var structures = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
         return manager.getAllStructuresAt(pos).keySet().stream()
                 .anyMatch(structure -> matches.test(structures.wrapAsHolder(structure))
-                        && manager.getStructureAt(pos, structure).isValid());
+                        && manager.getStructureAt(pos, structure) != null);
     }
 
     private static StructureManager structureManager(WorldGenLevel level) {

@@ -1,21 +1,19 @@
 package com.ametrin.structures.data.provider;
 
-import com.ametrin.structures.AmetrinStructures;
-import com.ametrin.structures.registry.ASBlocks;
-import com.ametrin.structures.registry.ASTags;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
+import net.minecraft.data.tags.BlockItemTagsProvider;
 import net.neoforged.neoforge.common.data.BlockTagsProvider;
 
 import java.util.concurrent.CompletableFuture;
 
 public class ASBlockTagsProvider extends BlockTagsProvider {
     public ASBlockTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
-        super(output, lookupProvider, AmetrinStructures.MOD_ID);
+        super(output, lookupProvider);
     }
 
     @Override
     protected void addTags(HolderLookup.Provider lookupProvider) {
-        tag(ASTags.Blocks.FOAM).add(ASBlocks.FOAM.key());
+        new ASBlockItemTagsProvider(tags -> BlockItemTagsProvider.wrapForBlocks(tag(tags.block()))).run();
     }
 }

@@ -3,7 +3,6 @@ package com.ametrin.structures.debug;
 import com.ametrin.structures.AmetrinStructures;
 import com.ametrin.structures.network.ASPayloads;
 import com.ametrin.structures.util.ASLog;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -15,10 +14,9 @@ import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.CompoundTagArgument;
-import net.minecraft.commands.arguments.ResourceKeyArgument;
-import net.minecraft.commands.arguments.ResourceOrTagKeyArgument;
-import net.minecraft.commands.arguments.TeamColorArgument;
+import net.minecraft.commands.arguments.*;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
@@ -27,12 +25,13 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.*;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
@@ -66,7 +65,6 @@ import java.util.stream.Collectors;
 /// last report, nearest first.
 public final class SpreadCommand {
     public static final class Keys {
-        public static final String INVALID_SET = "commands.ametrin_structures.spread.invalid_set";
         public static final String INVALID_PLACEMENT = "commands.ametrin_structures.spread.invalid_placement";
         public static final String RINGS_PLACEMENT = "commands.ametrin_structures.spread.rings_placement";
         public static final String WITH_PLACEMENT = "commands.ametrin_structures.spread.with_placement";
@@ -106,10 +104,6 @@ public final class SpreadCommand {
     private static final int MAX_STRUCTURES = 1000;
     private static final String VISIT_NEXT = "/ametrin structures visit next";
 
-    static final DynamicCommandExceptionType INVALID_STRUCTURE = new DynamicCommandExceptionType(
-            id -> Component.translatableEscape("commands.locate.structure.invalid", id));
-    private static final DynamicCommandExceptionType INVALID_SET = new DynamicCommandExceptionType(
-            id -> Component.translatableEscape(Keys.INVALID_SET, id));
     private static final DynamicCommandExceptionType INVALID_PLACEMENT = new DynamicCommandExceptionType(
             error -> Component.translatableEscape(Keys.INVALID_PLACEMENT, error));
     // Concentric ring positions are only computed once per world, for the sets' own placements.
@@ -173,12 +167,12 @@ public final class SpreadCommand {
                 .then(Commands.literal("placement")
                         .then(withCandidateOptions(Commands.argument("placement", CompoundTagArgument.compoundTag()))))
                 .then(Commands.literal("set")
-                        .then(withOptions(Commands.argument("set", ResourceKeyArgument.key(Registries.STRUCTURE_SET)), SpreadCommand::set)
+                        .then(withOptions(Commands.argument("set", ResourceArgument.resource(Registries.STRUCTURE_SET)), SpreadCommand::set)
                                 .then(Commands.literal("placement")
                                         .then(withOptions(
-                                                Commands.argument("placement", CompoundTagArgument.compoundTag()).suggests(SpreadCommand::suggestSetPlacement),
+                                                Commands.argument("placement", CompoundTagArgument.compoundTag()).suggests(SuggestionProviders.serverOnly(SpreadCommand::suggestSetPlacement)),
                                                 SpreadCommand::setWithPlacement)))))
-                .then(withOptions(Commands.argument("structure", ResourceOrTagKeyArgument.resourceOrTagKey(Registries.STRUCTURE)), SpreadCommand::structures));
+                .then(withOptions(Commands.argument("structure", ResourceOrTagArgument.resourceOrTag(Registries.STRUCTURE)), SpreadCommand::structures));
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> visit() {
@@ -186,22 +180,22 @@ public final class SpreadCommand {
                 .then(Commands.literal("next").executes(context -> visit(context.getSource(), index -> index + 1)))
                 // Before the first visit (-1) this wraps to the last stop.
                 .then(Commands.literal("previous").executes(context -> visit(context.getSource(), index -> Math.max(index, 0) - 1)))
-                .then(Commands.argument("number", IntegerArgumentType.integer(1))
+                .then(Commands.argument("number", IntegerArgument.integer(1))
                         .executes(context -> {
-                            int number = IntegerArgumentType.getInteger(context, "number");
+                            int number = IntegerArgument.getInteger(context, "number");
                             return visit(context.getSource(), index -> number - 1);
                         }));
     }
 
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T withOptions(T node, TargetArgument target) {
         return node.executes(context -> spread(context, target.read(context), DEFAULT_RADIUS, null, Rejected.NONE))
-                .then(withRejected(Commands.argument("radius", IntegerArgumentType.integer(1, MAX_RADIUS)), target, _ -> null)
+                .then(withRejected(Commands.argument("radius", IntegerArgument.integer(1, MAX_RADIUS)), target, _ -> null)
                         .then(withRejected(Commands.argument("color", TeamColorArgument.teamColor()), target, SpreadCommand::color)));
     }
 
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T withCandidateOptions(T node) {
         return node.executes(context -> candidates(context, DEFAULT_RADIUS, null))
-                .then(Commands.argument("radius", IntegerArgumentType.integer(1, MAX_RADIUS))
+                .then(Commands.argument("radius", IntegerArgument.integer(1, MAX_RADIUS))
                         .executes(context -> candidates(context, radius(context), null))
                         .then(Commands.argument("color", TeamColorArgument.teamColor())
                                 .executes(context -> candidates(context, radius(context), color(context)))));
@@ -217,22 +211,14 @@ public final class SpreadCommand {
     }
 
     private static Target structures(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var argument = ResourceOrTagKeyArgument.getResourceOrTagKey(context, "structure", Registries.STRUCTURE, INVALID_STRUCTURE);
-        var registry = context.getSource().registryAccess().lookupOrThrow(Registries.STRUCTURE);
-        var key = argument.unwrap().left();
-        if (key.isPresent()) {
-            registry.get(key.get()).orElseThrow(() -> INVALID_STRUCTURE.create(argument.asPrintable()));
-            return Target.of(Target.Kind.STRUCTURE, key.get().identifier(), argument);
-        }
-        var tag = argument.unwrap().right().orElseThrow();
-        registry.get(tag).orElseThrow(() -> INVALID_STRUCTURE.create(argument.asPrintable()));
-        return Target.of(Target.Kind.TAG, tag.location(), argument);
+        var argument = ResourceOrTagArgument.getResourceOrTag(context, "structure", Registries.STRUCTURE);
+        return argument.unwrap().map(
+                structure -> Target.of(Target.Kind.STRUCTURE, structure.key().identifier(), argument),
+                tag -> Target.of(Target.Kind.TAG, tag.key().location(), argument));
     }
 
     private static Target set(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var key = ResourceKeyArgument.getRegistryKey(context, "set", Registries.STRUCTURE_SET, INVALID_SET);
-        context.getSource().registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).get(key)
-                .orElseThrow(() -> INVALID_SET.create(key.identifier()));
+        var key = ResourceArgument.getResource(context, "set", Registries.STRUCTURE_SET).key();
         return new Target(Target.Kind.SET, key.identifier(), set -> set.is(key), _ -> true, null);
     }
 
@@ -241,25 +227,19 @@ public final class SpreadCommand {
         return new Target(target.kind(), target.id(), target.sets(), target.structures(), placement(context));
     }
 
-    private static CompletableFuture<Suggestions> suggestSetPlacement(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-        var registries = context.getSource().registryAccess();
-        try {
-            var key = ResourceKeyArgument.getRegistryKey(context, "set", Registries.STRUCTURE_SET, INVALID_SET);
-            registries.lookupOrThrow(Registries.STRUCTURE_SET).get(key)
-                    .map(set -> set.value().placement())
-                    .filter(placement -> !(placement instanceof ConcentricRingsStructurePlacement))
-                    .flatMap(placement -> StructurePlacement.CODEC.encodeStart(registries.createSerializationContext(NbtOps.INSTANCE), placement).result())
+    private static CompletableFuture<Suggestions> suggestSetPlacement(MinecraftServer server, CommandContext<? extends SuggestionContext> context, SuggestionsBuilder builder) throws CommandSyntaxException {
+        var placement = ResourceArgument.getResource(context, "set", Registries.STRUCTURE_SET).value().placement();
+        if (!(placement instanceof ConcentricRingsStructurePlacement)) {
+            StructurePlacement.CODEC.encodeStart(server.registryAccess().createSerializationContext(NbtOps.INSTANCE), placement).result()
                     .map(Tag::toString)
                     .filter(snbt -> snbt.startsWith(builder.getRemaining()))
                     .ifPresent(builder::suggest);
-        } catch (CommandSyntaxException ignored) {
-            // No set to start from.
         }
         return builder.buildFuture();
     }
 
     private static StructurePlacement placement(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
-        var ops = context.getSource().registryAccess().createSerializationContext(NbtOps.INSTANCE);
+        var ops = context.getSource().getServer().registryAccess().createSerializationContext(NbtOps.INSTANCE);
         var placement = StructurePlacement.CODEC.parse(ops, CompoundTagArgument.getCompoundTag(context, "placement"))
                 .getOrThrow(INVALID_PLACEMENT::create);
         if (placement instanceof ConcentricRingsStructurePlacement) {
@@ -279,7 +259,7 @@ public final class SpreadCommand {
     }
 
     private static int radius(CommandContext<CommandSourceStack> context) {
-        return IntegerArgumentType.getInteger(context, "radius");
+        return IntegerArgument.getInteger(context, "radius");
     }
 
     private static TeamColor color(CommandContext<CommandSourceStack> context) {

@@ -99,9 +99,7 @@ class RemoveUnsupportedProcessorTest {
         var data = new CompoundTag();
         data.put("palette", palette);
         data.put("blocks", list);
-        var template = new StructureTemplate();
-        template.load(BuiltInRegistries.BLOCK, data);
-        return template;
+        return StructureTemplate.load(BuiltInRegistries.BLOCK, data);
     }
 
     // Every position outside the template holds `world`.

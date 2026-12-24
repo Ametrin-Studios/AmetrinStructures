@@ -2,28 +2,29 @@ package com.ametrin.structures.debug;
 
 import com.ametrin.structures.AmetrinStructures;
 import com.ametrin.structures.util.ASLog;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
-import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.IdentifierArgument;
-import net.minecraft.commands.arguments.ResourceOrTagKeyArgument;
-import net.minecraft.commands.arguments.ResourceOrIdArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.LootTableArgument;
+import net.minecraft.commands.arguments.ResourceOrTagArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Util;
 import net.minecraft.util.RandomSource;
+import net.minecraft.util.Util;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -36,7 +37,10 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import java.util.function.IntFunction;
@@ -71,7 +75,7 @@ public final class LootStatsCommand {
         private Keys() {}
     }
 
-    private static final DynamicCommandExceptionType UNKNOWN_TEMPLATE = new DynamicCommandExceptionType(id -> Component.translatable(Keys.UNKNOWN_TEMPLATE, id));
+    private static final DynamicCommandExceptionType UNKNOWN_TEMPLATE = new DynamicCommandExceptionType(id -> Component.translatableEscape(Keys.UNKNOWN_TEMPLATE, id));
 
     private static final int DEFAULT_SAMPLES = 10_000;
     private static final int DEFAULT_TEMPLATE_SAMPLES = 1_000;
@@ -83,28 +87,28 @@ public final class LootStatsCommand {
     private static final Identifier INLINE_TABLE = AmetrinStructures.locate("inline");
     private LootStatsCommand() {}
 
-    static LiteralArgumentBuilder<CommandSourceStack> lootStats(CommandBuildContext context) {
+    static LiteralArgumentBuilder<CommandSourceStack> lootStats() {
         return Commands.literal("loot_stats")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("table")
-                        .then(Commands.argument("loot_table", ResourceOrIdArgument.lootTable(context))
+                        .then(Commands.argument("loot_table", LootTableArgument.lootTable(LootContextParamSets.CHEST))
                                 .executes(command -> table(command, DEFAULT_SAMPLES))
-                                .then(Commands.argument("samples", IntegerArgumentType.integer(1, MAX_SAMPLES))
-                                        .executes(command -> table(command, IntegerArgumentType.getInteger(command, "samples"))))))
+                                .then(Commands.argument("samples", IntegerArgument.integer(1, MAX_SAMPLES))
+                                        .executes(command -> table(command, IntegerArgument.getInteger(command, "samples"))))))
                 .then(Commands.literal("structure")
-                        .then(Commands.argument("structure", ResourceOrTagKeyArgument.resourceOrTagKey(Registries.STRUCTURE))
+                        .then(Commands.argument("structure", ResourceOrTagArgument.resourceOrTag(Registries.STRUCTURE))
                                 .executes(command -> structure(command, DEFAULT_RADIUS, DEFAULT_LAYOUTS))
-                                .then(Commands.argument("radius", IntegerArgumentType.integer(1, MAX_RADIUS))
-                                        .executes(command -> structure(command, IntegerArgumentType.getInteger(command, "radius"), DEFAULT_LAYOUTS))
-                                        .then(Commands.argument("layouts", IntegerArgumentType.integer(1, MAX_LAYOUTS))
+                                .then(Commands.argument("radius", IntegerArgument.integer(1, MAX_RADIUS))
+                                        .executes(command -> structure(command, IntegerArgument.getInteger(command, "radius"), DEFAULT_LAYOUTS))
+                                        .then(Commands.argument("layouts", IntegerArgument.integer(1, MAX_LAYOUTS))
                                                 .executes(command -> structure(command,
-                                                        IntegerArgumentType.getInteger(command, "radius"), IntegerArgumentType.getInteger(command, "layouts")))))))
+                                                        IntegerArgument.getInteger(command, "radius"), IntegerArgument.getInteger(command, "layouts")))))))
                 .then(Commands.literal("template")
                         .then(Commands.argument("template", IdentifierArgument.id())
-                                .suggests((command, builder) -> SharedSuggestionProvider.suggestResource(command.getSource().getServer().getStructureTemplateManager().listTemplates(), builder))
+                                .suggests(SuggestionProviders.serverOnly((server, _, builder) -> SuggestionContext.suggestResource(server.getStructureTemplateManager().listTemplates(), builder)))
                                 .executes(command -> template(command, DEFAULT_TEMPLATE_SAMPLES))
-                                .then(Commands.argument("samples", IntegerArgumentType.integer(1, MAX_SAMPLES))
-                                        .executes(command -> template(command, IntegerArgumentType.getInteger(command, "samples"))))))
+                                .then(Commands.argument("samples", IntegerArgument.integer(1, MAX_SAMPLES))
+                                        .executes(command -> template(command, IntegerArgument.getInteger(command, "samples"))))))
                 .then(ChatReport.more());
     }
 
@@ -161,7 +165,7 @@ public final class LootStatsCommand {
 
     private static int table(CommandContext<CommandSourceStack> command, int samples) throws CommandSyntaxException {
         var source = command.getSource();
-        var table = ResourceOrIdArgument.getLootTable(command, "loot_table");
+        var table = LootTableArgument.getLootTable(command, "loot_table").validateAndGet(LootContextParamSets.CHEST);
         if (table.unwrapKey().isEmpty()) {
             // NeoForge's loot modifiers need an id, which an inline table doesn't have.
             table.value().setLootTableId(INLINE_TABLE);
@@ -179,12 +183,7 @@ public final class LootStatsCommand {
     private static int structure(CommandContext<CommandSourceStack> command, int radius, int count) throws CommandSyntaxException {
         var source = command.getSource();
         var level = source.getLevel();
-        var structures = ResourceOrTagKeyArgument.getResourceOrTagKey(command, "structure", Registries.STRUCTURE, SpreadCommand.INVALID_STRUCTURE);
-        var registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
-        boolean exists = structures.unwrap().map(key -> registry.get(key).isPresent(), tag -> registry.get(tag).isPresent());
-        if (!exists) {
-            throw SpreadCommand.INVALID_STRUCTURE.create(structures.asPrintable());
-        }
+        var structures = ResourceOrTagArgument.getResourceOrTag(command, "structure", Registries.STRUCTURE);
         var name = structures.asPrintable();
         var random = level.getRandom().fork();
         var center = ChunkPos.containing(BlockPos.containing(source.getPosition()));
@@ -217,7 +216,7 @@ public final class LootStatsCommand {
         return 1;
     }
 
-    private static void structureReport(CommandSourceStack source, ResourceOrTagKeyArgument.Result<Structure> structures, String name, StructureLoot.Layouts found, RandomSource random) {
+    private static void structureReport(CommandSourceStack source, ResourceOrTagArgument.Result<Structure> structures, String name, StructureLoot.Layouts found, RandomSource random) {
         var layouts = found.layouts();
         var luck = format(luck(player(source)));
         var extraLines = new ArrayList<Component>();

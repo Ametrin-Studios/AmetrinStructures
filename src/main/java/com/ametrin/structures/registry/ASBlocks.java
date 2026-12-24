@@ -5,7 +5,7 @@ import com.ametrin.structures.fixture.FixtureBlock;
 import com.ametrin.structures.foam.FoamBlock;
 import com.ametrin.structures.foam.FoamSpreaderBlock;
 import com.ametrin.structures.link.TemplateLinkBlock;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
@@ -47,7 +47,7 @@ public final class ASBlocks {
                 .strength(0.0F)
                 .noLootTable()
                 .noOcclusion()
-                .sound(SoundType.BAMBOO)
+                .sound(BlockSoundSets.BAMBOO)
                 .isValidSpawn((_, _, _, _) -> false)
                 .isSuffocating((_, _, _) -> false)
                 .isViewBlocking((_, _, _, _) -> false)

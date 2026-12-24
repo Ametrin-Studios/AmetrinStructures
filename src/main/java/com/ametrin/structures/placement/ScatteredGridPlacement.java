@@ -5,7 +5,6 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.Vec3i;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
@@ -35,7 +34,7 @@ public class ScatteredGridPlacement extends ExtendedSpreadPlacement {
     private final int randomOffset;
 
     public ScatteredGridPlacement(Vec3i locateOffset, float probability, int salt, Optional<TagExclusionZone> exclusionZone, int minChunksFromCenter, int spacing, Optional<GridOffset> gridOffset, int randomOffset) {
-        randomOffset = Mth.clamp(randomOffset, 0, spacing - 1);
+        randomOffset = Math.clamp(randomOffset, 0, Math.max(spacing - 1, 0));
         super(locateOffset, probability, salt, exclusionZone, minChunksFromCenter, spacing, spacing - 1 - randomOffset);
         this.gridOffset = gridOffset;
         this.randomOffset = randomOffset;

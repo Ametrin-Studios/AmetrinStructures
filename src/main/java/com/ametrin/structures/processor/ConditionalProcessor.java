@@ -3,11 +3,7 @@ package com.ametrin.structures.processor;
 import com.ametrin.structures.util.ASLog;
 import com.ametrin.structures.util.RegistryConditionContext;
 import com.google.gson.JsonElement;
-import com.mojang.serialization.Codec;
-import com.mojang.serialization.DataResult;
-import com.mojang.serialization.Dynamic;
-import com.mojang.serialization.JsonOps;
-import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.*;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -78,12 +74,9 @@ public final class ConditionalProcessor implements StructureProcessor {
     }
 
     @Override
-    public StructureTemplate.@Nullable StructureBlockInfo process(
-            LevelReader level, BlockPos origin, BlockPos pivot,
-            StructureTemplate.StructureBlockInfo original, StructureTemplate.StructureBlockInfo current,
-            StructurePlaceSettings settings, @Nullable StructureTemplate template) {
+    public StructureTemplate.@Nullable StructureBlockInfo processBlock(LevelReader level, BlockPos targetPosition, BlockPos referencePos, StructureTemplate.StructureBlockInfo original, StructureTemplate.StructureBlockInfo current, StructurePlaceSettings settings, @Nullable StructureTemplate template) {
         for (var processor : processors(level.registryAccess())) {
-            current = processor.process(level, origin, pivot, original, current, settings, template);
+            current = processor.processBlock(level, targetPosition, referencePos, original, current, settings, template);
             if (current == null) {
                 return null;
             }

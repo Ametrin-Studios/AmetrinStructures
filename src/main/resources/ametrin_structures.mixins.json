@@ -9,6 +9,9 @@
     "MinecartSpawnerMixin",
     "SpawnerBlockEntityMixin"
   ],
+  "client": [
+    "BlockEntityRenderersMixin"
+  ],
   "injectors": {
     "defaultRequire": 1
   },

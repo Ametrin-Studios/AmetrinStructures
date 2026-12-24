@@ -128,8 +128,7 @@ public final class TemplateLinkGameTests {
         // Settle first, so the placed entities stand where the captured ones did.
         helper.runAfterDelay(3, () -> {
             var content = capture(helper);
-            var vanilla = new StructureTemplate();
-            vanilla.fillFromWorld(level, helper.absolutePos(CORNER), SIZE, true, List.of(Blocks.STRUCTURE_VOID));
+            var vanilla = StructureTemplate.createFromWorld(level, helper.absolutePos(CORNER), SIZE, "?", true, List.of(Blocks.STRUCTURE_VOID));
             helper.assertTrue(TemplateContent.read(level, vanilla.save(new CompoundTag())).matches(content), "a template saved by a structure block differs");
             // The order and the defaults depend on the run and on what was read so far.
             var reordered = content.save();

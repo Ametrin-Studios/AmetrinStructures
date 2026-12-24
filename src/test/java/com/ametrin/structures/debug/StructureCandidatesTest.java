@@ -18,7 +18,9 @@ import net.neoforged.testframework.junit.EphemeralTestServerProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -78,7 +80,7 @@ class StructureCandidatesTest {
         var biomes = registries.lookupOrThrow(Registries.BIOME);
         var biomeSource = new CheckerboardColumnBiomeSource(HolderSet.direct(biomes.getOrThrow(Biomes.PLAINS)), 2);
         var settings = registries.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
-        var randomState = RandomState.create(registries.lookupOrThrow(Registries.NOISE), 0, settings);
+        var randomState = RandomState.createForTesting(registries.lookupOrThrow(Registries.NOISE), 0, settings);
         return ChunkGeneratorStructureState.createForNormal(randomState, 0, new ChunkPos(0, 0), biomeSource, registries.lookupOrThrow(Registries.STRUCTURE_SET));
     }
 }

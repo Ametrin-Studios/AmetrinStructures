@@ -42,12 +42,12 @@ final class CompletionPopup {
         this.font = font;
     }
 
-    /// Offers `candidates`, filtered by what was typed, while `box` has focus.
+    /// Offers `candidates`, filtered by what was typed, while `box` is being typed in.
     public void attach(EditBox box, Supplier<List<String>> candidates) {
         attach(box, Completer.filtering(candidates));
     }
 
-    /// Offers whatever `completer` proposes for the box's text while `box` has focus.
+    /// Offers whatever `completer` proposes for the box's text while it's being typed in.
     public void attach(EditBox box, Completer completer) {
         sources.put(box, completer);
     }
@@ -101,12 +101,12 @@ final class CompletionPopup {
     }
 
     /// Draws the list over everything else on the screen. Call after the screen's own widgets.
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
         EditBox box = refresh();
         if (box == null || matches.isEmpty()) {
             return;
         }
-        int hovered = lineAt(box, mouseX, mouseY);
+        int hovered = lineAt(box, graphics.mouseX(), graphics.mouseY());
         int x = box.getX();
         int y = listTop(box);
         int width = listWidth(box);
@@ -129,7 +129,7 @@ final class CompletionPopup {
     private @Nullable EditBox refresh() {
         EditBox focused = null;
         for (var box : sources.keySet()) {
-            if (box.isFocused() && box.visible) {
+            if (box.capturesInput()) {
                 focused = box;
                 break;
             }

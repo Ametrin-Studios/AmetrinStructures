@@ -1,13 +1,6 @@
 package com.ametrin.structures.debug;
 
-import com.ametrin.structures.fixture.EmptyFixture;
-import com.ametrin.structures.fixture.EntityFixture;
-import com.ametrin.structures.fixture.FillContainerFixture;
-import com.ametrin.structures.fixture.FixtureBlockEntity;
-import com.ametrin.structures.fixture.FixtureCondition;
-import com.ametrin.structures.fixture.FixtureGeneration;
-import com.ametrin.structures.fixture.LootContainerFixture;
-import com.ametrin.structures.fixture.WeightedFixture;
+import com.ametrin.structures.fixture.*;
 import com.ametrin.structures.registry.ASBlocks;
 import com.ametrin.structures.structure.StructureSetOrder;
 import com.ametrin.structures.structure.jigsaw.ConditionalPoolElement;
@@ -21,11 +14,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.RandomizableContainer;
-import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.EquipmentUser;
+import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
@@ -42,11 +31,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.TemplateStructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer;
-import net.minecraft.world.level.levelgen.structure.pools.EmptyPoolElement;
-import net.minecraft.world.level.levelgen.structure.pools.FeaturePoolElement;
-import net.minecraft.world.level.levelgen.structure.pools.ListPoolElement;
-import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
-import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.*;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.storage.loot.LootParams;
@@ -55,12 +40,7 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.function.Predicate;
 
 /// The loot containers, armor stands and item frames in real layouts of a structure, or in a template, without placing it.
@@ -228,7 +208,7 @@ final class StructureLoot {
         void collect(StructurePoolElement element, BlockPos position, Rotation rotation) {
             switch (element) {
                 case SinglePoolElement single -> collect(
-                        level.getStructureTemplateManager().getOrCreate(single.getTemplateLocation()),
+                        level.getStructureTemplateManager().getOrEmpty(single.getTemplateLocation()),
                         new StructurePlaceSettings().setRotation(rotation),
                         position);
                 case ListPoolElement list -> list.getElements().forEach(child -> collect(child, position, rotation));

@@ -80,7 +80,7 @@ public class ConditionalPoolElement extends StructurePoolElement {
     /// @param maxDepth     how many jigsaws deep the element can attach at the latest, empty for no limit
     /// @param filters      what the piece's spot has to pass
     public ConditionalPoolElement(StructurePoolElement element, int minCount, int softMinCount, Optional<Integer> maxCount, int minDepth, Optional<Integer> maxDepth, List<PlacementFilter> filters) {
-        super(element.getProjection());
+        super(element.getProjection(), element.getCornerConstraint());
         problem(minCount, softMinCount, maxCount).or(() -> depthProblem(minDepth, maxDepth)).ifPresent(problem -> {
             throw new IllegalArgumentException(problem);
         });

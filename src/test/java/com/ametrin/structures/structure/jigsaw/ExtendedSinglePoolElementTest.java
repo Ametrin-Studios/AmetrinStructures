@@ -43,7 +43,7 @@ class ExtendedSinglePoolElementTest {
     }
 
     private static ExtendedSinglePoolElement element(Holder<StructureProcessorList> processors) {
-        return new ExtendedSinglePoolElement(Either.left(TEMPLATE), processors, StructureTemplatePool.Projection.RIGID, Optional.empty(), true, Optional.empty(), TerrainBox.template());
+        return new ExtendedSinglePoolElement(Either.left(TEMPLATE), processors, StructureTemplatePool.Projection.RIGID, Optional.empty(), Optional.empty(), true, Optional.empty(), TerrainBox.template());
     }
 
     private static JsonObject encode(MinecraftServer server, StructurePoolElement element) {

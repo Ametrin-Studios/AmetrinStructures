@@ -1,7 +1,10 @@
 package com.ametrin.structures.structure.modular;
 
 import com.ametrin.structures.registry.ASStructureTypes;
-import com.ametrin.structures.structure.*;
+import com.ametrin.structures.structure.ExtendedStructure;
+import com.ametrin.structures.structure.ExtendedStructureSettings;
+import com.ametrin.structures.structure.Foundation;
+import com.ametrin.structures.structure.StructureBuilder;
 import com.ametrin.structures.structure.filter.TerrainSampler;
 import com.ametrin.structures.structure.jigsaw.JigsawSource;
 import com.mojang.datafixers.util.Either;
@@ -13,11 +16,10 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
+import net.minecraft.world.level.levelgen.VerticalAnchor;
 import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureType;
@@ -80,7 +82,7 @@ public class ModularStructure extends ExtendedStructure {
     protected Either<Candidate, Evaluation> layOut(GenerationContext context, Timer timer) {
         var chunkPos = context.chunkPos();
         var unplaced = new BlockPos(chunkPos.getMinBlockX(), 0, chunkPos.getMinBlockZ());
-        var world = new WorldGenerationContext(context.chunkGenerator(), context.heightAccessor());
+        var world = VerticalAnchor.Context.from(context.chunkGenerator(), context.heightAccessor());
 
         // Measuring the terrain is by far the slowest step, so first rule out chunks where no possible start height is in a valid biome.
         // Without terrain, the check at the origin is cheaper.
@@ -90,7 +92,7 @@ public class ModularStructure extends ExtendedStructure {
             var mayFit = bounds.isEmpty() || hasValidBiome(context, unplaced.getX(), unplaced.getZ(), bounds.get().minInclusive(), bounds.get().maxInclusive());
             timer.biomePrecheck(System.nanoTime() - precheckStart);
             if (!mayFit) {
-                var y = Mth.clamp(context.chunkGenerator().getSeaLevel(), bounds.get().minInclusive(), bounds.get().maxInclusive());
+                var y = Math.clamp(context.chunkGenerator().getSeaLevel(), bounds.get().minInclusive(), bounds.get().maxInclusive());
                 return Either.right(new Evaluation.WrongBiome(unplaced.atY(y)));
             }
         }

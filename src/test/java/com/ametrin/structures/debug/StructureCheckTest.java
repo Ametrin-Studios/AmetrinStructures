@@ -4,9 +4,9 @@ import com.ametrin.structures.structure.ExtendedStructureSettings;
 import com.ametrin.structures.structure.Foundation;
 import com.ametrin.structures.structure.jigsaw.ConditionalPoolElement;
 import com.ametrin.structures.structure.jigsaw.JigsawSource;
+import com.ametrin.structures.structure.modular.ModularStructure;
 import com.ametrin.structures.structure.modular.PieceSource;
 import com.ametrin.structures.structure.modular.PieceSources;
-import com.ametrin.structures.structure.modular.ModularStructure;
 import com.ametrin.structures.structure.modular.TemplateEntry;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.datafixers.util.Pair;
@@ -62,11 +62,8 @@ class StructureCheckTest {
     }
 
     @Test
-    void aMissingTemplateIsReportedEvenOnceSomethingAskedForIt(MinecraftServer server) {
+    void aMissingTemplateIsReported(MinecraftServer server) {
         assertEquals(List.of("STRUCTURE test:structure missing_template"), describe(check(server, modular(Identifier.fromNamespaceAndPath("test", "missing")))));
-        var missing = Identifier.fromNamespaceAndPath("test", "asked_for");
-        server.getStructureTemplateManager().getOrCreate(missing);
-        assertEquals(List.of("STRUCTURE test:structure missing_template"), describe(check(server, modular(missing))));
     }
 
     @Test
@@ -223,7 +220,7 @@ class StructureCheckTest {
     /// Makes a template the server's template manager holds, from SNBT.
     private static Identifier template(MinecraftServer server, String path, String snbt) throws CommandSyntaxException {
         var id = Identifier.fromNamespaceAndPath("test", path);
-        server.getStructureTemplateManager().getOrCreate(id).load(server.registryAccess().lookupOrThrow(Registries.BLOCK), TagParser.parseCompoundFully(snbt));
+        server.getStructureTemplateManager().store(id, StructureTemplate.load(server.registryAccess().lookupOrThrow(Registries.BLOCK), TagParser.parseCompoundFully(snbt)));
         return id;
     }
 

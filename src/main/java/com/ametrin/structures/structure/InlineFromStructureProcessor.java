@@ -1,11 +1,9 @@
 package com.ametrin.structures.structure;
 
 import com.mojang.serialization.MapCodec;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.levelgen.structure.templatesystem.*;
-import org.jspecify.annotations.Nullable;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -41,18 +39,6 @@ public final class InlineFromStructureProcessor implements StructureProcessor {
     /// Whether a piece with these processors also runs the structure's: when it has none, or has this marker.
     public static boolean usesStructures(List<StructureProcessor> own) {
         return own.isEmpty() || own.stream().anyMatch(InlineFromStructureProcessor.class::isInstance);
-    }
-
-    @Override
-    public StructureTemplate.StructureBlockInfo process(
-            LevelReader level,
-            BlockPos targetPosition,
-            BlockPos referencePos,
-            StructureTemplate.StructureBlockInfo original,
-            StructureTemplate.StructureBlockInfo current,
-            StructurePlaceSettings settings,
-            @Nullable StructureTemplate template) {
-        return current;
     }
 
     @Override

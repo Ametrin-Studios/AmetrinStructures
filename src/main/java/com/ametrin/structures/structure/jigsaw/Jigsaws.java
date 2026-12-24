@@ -52,6 +52,6 @@ final class Jigsaws {
     }
 
     private static StructureTemplate template(SinglePoolElement element, StructureTemplateManager templates) {
-        return element.template.map(templates::getOrCreate, Function.identity());
+        return element.template.map(templates::getOrEmpty, Function.identity());
     }
 }

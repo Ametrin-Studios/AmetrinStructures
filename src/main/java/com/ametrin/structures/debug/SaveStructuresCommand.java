@@ -1,9 +1,9 @@
 package com.ametrin.structures.debug;
 
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.ChunkPos;
@@ -30,8 +30,8 @@ public final class SaveStructuresCommand {
     static LiteralArgumentBuilder<CommandSourceStack> saveStructures() {
         return Commands.literal("save")
                 .executes(context -> save(context.getSource(), DEFAULT_RADIUS))
-                .then(Commands.argument("radius", IntegerArgumentType.integer(1, MAX_RADIUS))
-                        .executes(context -> save(context.getSource(), IntegerArgumentType.getInteger(context, "radius"))));
+                .then(Commands.argument("radius", IntegerArgument.integer(1, MAX_RADIUS))
+                        .executes(context -> save(context.getSource(), IntegerArgument.getInteger(context, "radius"))));
     }
 
     private static int save(CommandSourceStack source, int radius) {

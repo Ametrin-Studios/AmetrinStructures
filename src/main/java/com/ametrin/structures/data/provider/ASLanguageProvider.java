@@ -1,7 +1,6 @@
 package com.ametrin.structures.data.provider;
 
 import com.ametrin.structures.ASConfig;
-import com.ametrin.structures.AmetrinStructures;
 import com.ametrin.structures.client.ASClientConfig;
 import com.ametrin.structures.client.FixtureScreen;
 import com.ametrin.structures.client.FixtureTooltip;
@@ -27,7 +26,7 @@ import java.util.stream.Collectors;
 
 public class ASLanguageProvider extends LanguageProvider {
     public ASLanguageProvider(PackOutput output) {
-        super(output, AmetrinStructures.MOD_ID, "en_us");
+        super(output, "en_us");
     }
 
     @Override
@@ -158,7 +157,6 @@ public class ASLanguageProvider extends LanguageProvider {
         add(SpreadCommand.Keys.FAILED, "The spread report failed: %s");
         add(SpreadCommand.Keys.NO_SET, "%s is in no structure set of this dimension, so it never generates here");
         add(SpreadCommand.Keys.SET_UNUSED, "%s isn't a structure set of this dimension, so it never generates here");
-        add(SpreadCommand.Keys.INVALID_SET, "There is no structure set \"%s\"");
         add(SpreadCommand.Keys.INVALID_PLACEMENT, "Not a valid placement: %s");
         add(SpreadCommand.Keys.RINGS_PLACEMENT, "Concentric rings are worked out when the world loads, so only a set's own can be reported");
         add(SpreadCommand.Keys.PLACEMENT, "Placement %s");

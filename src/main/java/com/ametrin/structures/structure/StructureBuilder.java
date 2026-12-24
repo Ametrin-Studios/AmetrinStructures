@@ -14,7 +14,6 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSpawnOverride;
@@ -93,10 +92,6 @@ public abstract class StructureBuilder<B extends StructureBuilder<B>> {
     /// The start Y between the absolute Ys `min` and `max`. For heights relative to the terrain, add a [PlacementFilters.HeightRange] with [#filter].
     public B filterHeightRange(int min, int max) {
         return filter(new PlacementFilters.HeightRange(min, max).validate());
-    }
-
-    public B filterGroundCheck(TagKey<Block> blocks) {
-        return filter(new PlacementFilters.GroundCheck(blocks));
     }
 
     public B filterFlatness(int maxVariance) {

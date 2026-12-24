@@ -19,7 +19,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 @ExtendWith(EphemeralTestServerProvider.class)
 class RemoveFoamProcessorTest {
@@ -85,7 +86,7 @@ class RemoveFoamProcessorTest {
     private static @Nullable BlockState process(RemoveFoamProcessor processor, BlockState saved, BlockState current) {
         var original = new StructureTemplate.StructureBlockInfo(BlockPos.ZERO, saved, (CompoundTag) null);
         var info = new StructureTemplate.StructureBlockInfo(BlockPos.ZERO, current, (CompoundTag) null);
-        var result = processor.process(null, BlockPos.ZERO, BlockPos.ZERO, original, info, new StructurePlaceSettings(), null);
+        var result = processor.processBlock(null, BlockPos.ZERO, BlockPos.ZERO, original, info, new StructurePlaceSettings(), null);
         return result == null ? null : result.state();
     }
 }

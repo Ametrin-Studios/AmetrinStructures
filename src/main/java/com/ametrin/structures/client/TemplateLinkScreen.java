@@ -259,10 +259,10 @@ public class TemplateLinkScreen extends Screen {
             case UP_TO_DATE, NEW, REMOVED -> null;
         }, Keys.REPLACE_TOOLTIP);
         if (applyButton != null) {
-            applyButton.visible = shownEdits;
+            applyButton.setVisible(shownEdits);
         }
         if (moveSavedCopyButton != null) {
-            moveSavedCopyButton.visible = !shownEdits && shownReport.hidden();
+            moveSavedCopyButton.setVisible(!shownEdits && shownReport.hidden());
         }
     }
 
@@ -270,7 +270,7 @@ public class TemplateLinkScreen extends Screen {
         if (button == null) {
             return;
         }
-        button.visible = label != null;
+        button.setVisible(label != null);
         if (label != null) {
             button.setMessage(Component.translatable(label));
             button.setTooltip(Tooltip.create(Component.translatable(tooltip)));
@@ -298,8 +298,8 @@ public class TemplateLinkScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+    public void extractRenderState(GuiGraphicsExtractor graphics) {
+        super.extractRenderState(graphics);
         graphics.centeredText(font, title, width / 2, 8, TEXT_COLOR);
         graphics.text(font, Component.translatable(Keys.TEMPLATE), left(), row(0) - 10, LABEL_COLOR);
         graphics.text(font, Component.translatable(Keys.OFFSET), left(), row(1) - 10, LABEL_COLOR);
@@ -320,7 +320,7 @@ public class TemplateLinkScreen extends Screen {
         if (report.readOnly().isPresent()) {
             line(graphics, report.readOnly().get(), y, LABEL_COLOR);
         }
-        completions.extractRenderState(graphics, mouseX, mouseY);
+        completions.extractRenderState(graphics);
     }
 
     private Component statusText(LinkReport report) {

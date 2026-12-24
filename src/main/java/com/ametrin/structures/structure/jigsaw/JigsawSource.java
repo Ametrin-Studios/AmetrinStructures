@@ -2,8 +2,8 @@ package com.ametrin.structures.structure.jigsaw;
 
 import com.ametrin.structures.registry.ASPieceSources;
 import com.ametrin.structures.structure.modular.PieceSource;
-import com.ametrin.structures.structure.modular.PieceSources;
 import com.ametrin.structures.structure.modular.PieceSourceType;
+import com.ametrin.structures.structure.modular.PieceSources;
 import com.ametrin.structures.structure.modular.TemplateEntry;
 import com.ametrin.structures.util.ASLog;
 import com.mojang.serialization.Codec;
@@ -18,6 +18,7 @@ import net.minecraft.util.valueproviders.ConstantInt;
 import net.minecraft.util.valueproviders.IntProvider;
 import net.minecraft.util.valueproviders.IntProviders;
 import net.minecraft.util.valueproviders.UniformInt;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
 import net.minecraft.world.level.levelgen.structure.pools.DimensionPadding;
 import net.minecraft.world.level.levelgen.structure.pools.EmptyPoolElement;
@@ -88,7 +89,7 @@ public record JigsawSource(
         var rotation = context.rotation();
         var origin = context.origin().offset(offset.rotate(rotation));
         var aliases = PoolAliasLookup.create(poolAliases, origin, generation.seed());
-        var pool = startPool.unwrapKey().flatMap(key -> pools.getOptional(aliases.lookup(key))).orElse(startPool.value());
+        var pool = startPool.unwrapKey().flatMap(key -> pools.get(aliases.lookup(key)).map(Holder::value)).orElse(startPool.value());
         var element = pool.getRandomTemplate(random);
         if (element == EmptyPoolElement.INSTANCE) {
             return;
@@ -115,7 +116,7 @@ public record JigsawSource(
                 return false;
             }
             var free = JigsawAssembler.freeSpace(box, placedOrigin.getY() + offset.getY(), maxDistanceFromCenter, generation.heightAccessor(), dimensionPadding);
-            var others = pieces.build().pieces().stream().filter(piece -> piece != start).map(piece -> piece.getBoundingBox()).toList();
+            var others = pieces.buildOrThrow().pieces().stream().filter(piece -> piece != start).map(StructurePiece::getBoundingBox).toList();
             var assembler = new JigsawAssembler(context, pools::get, depth, useExpansionHack, aliases, maxBacktracks);
             var assembled = assembler.assemble(start, element, free, others);
             assembled.ifPresent(all -> all.subList(1, all.size()).forEach(pieces::addPiece));

@@ -95,8 +95,8 @@ public final class LootStatsGameTests {
 
         var origin = helper.absolutePos(BlockPos.ZERO);
         var id = Identifier.fromNamespaceAndPath("ametrin_structures_test", "loot_stats_captured");
-        var template = level.getStructureTemplateManager().getOrCreate(id);
-        template.fillFromWorld(level, origin, new Vec3i(3, 2, 3), false, List.of());
+        var template = StructureTemplate.createFromWorld(level, origin, new Vec3i(3, 2, 3), "?", false, List.of());
+        level.getStructureTemplateManager().store(id, template);
         // An empty frame holds nothing, so it isn't counted.
         for (var entity : List.of(
                 "{id: \"minecraft:armor_stand\", equipment: {head: {id: \"minecraft:diamond_helmet\"}}}",

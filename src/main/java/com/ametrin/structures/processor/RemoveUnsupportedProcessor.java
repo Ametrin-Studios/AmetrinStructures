@@ -27,14 +27,7 @@ public final class RemoveUnsupportedProcessor implements StructureProcessor {
 
     // Structures place one chunk at a time, so finalizeProcessing doesn't get the template's blocks beyond the chunk border. Those are looked up here instead.
     @Override
-    public StructureTemplate.StructureBlockInfo process(
-            LevelReader level,
-            BlockPos targetPosition,
-            BlockPos referencePos,
-            StructureTemplate.StructureBlockInfo original,
-            StructureTemplate.StructureBlockInfo current,
-            StructurePlaceSettings settings,
-            @Nullable StructureTemplate template) {
+    public StructureTemplate.StructureBlockInfo processBlock(LevelReader level, BlockPos targetPosition, BlockPos referencePos, StructureTemplate.StructureBlockInfo original, StructureTemplate.StructureBlockInfo current, StructurePlaceSettings settings, @Nullable StructureTemplate template) {
         var chunkBox = settings.getBoundingBox();
         if (chunkBox == null || !chunkBox.isInside(current.pos())) {
             return current;
@@ -98,7 +91,7 @@ public final class RemoveUnsupportedProcessor implements StructureProcessor {
         }
         var processed = new StructureTemplate.StructureBlockInfo(pos, original.state(), original.nbt() == null ? null : original.nbt().copy());
         for (var processor : settings.getProcessors()) {
-            processed = processor.process(level, targetPosition, referencePos, original, processed, settings, template);
+            processed = processor.processBlock(level, targetPosition, referencePos, original, processed, settings, template);
             if (processed == null) {
                 return null;
             }

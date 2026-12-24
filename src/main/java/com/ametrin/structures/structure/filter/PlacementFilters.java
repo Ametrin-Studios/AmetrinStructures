@@ -7,18 +7,13 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.QuartPos;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.tags.TagKey;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.VerticalAnchor;
-import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 import java.util.Optional;
@@ -34,7 +29,7 @@ public final class PlacementFilters {
     public record HeightRange(Optional<HeightAnchor> min, Optional<HeightAnchor> max, Check check) implements PlacementFilter {
         private static final Codec<HeightAnchor> Y_CODEC = Codec.either(Codec.INT, HeightAnchor.CODEC).xmap(
                 either -> either.map(HeightAnchor::absolute, anchor -> anchor),
-                anchor -> anchor instanceof HeightAnchor.Fixed(VerticalAnchor.Absolute(int y)) ? Either.left(y) : Either.right(anchor));
+                anchor -> anchor instanceof HeightAnchor.Fixed(VerticalAnchor(var type, int y)) && type == VerticalAnchor.Type.ABSOLUTE ? Either.left(y) : Either.right(anchor));
 
         public static final MapCodec<HeightRange> CODEC = RecordCodecBuilder.<HeightRange>mapCodec(instance -> instance.group(
                                 Y_CODEC.optionalFieldOf("min").forGetter(HeightRange::min),
@@ -52,7 +47,7 @@ public final class PlacementFilters {
             if (min.isEmpty() && max.isEmpty()) {
                 return DataResult.error(() -> "height range needs a min or a max");
             }
-            if (min.orElse(null) instanceof HeightAnchor.Fixed(VerticalAnchor.Absolute(int low)) && max.orElse(null) instanceof HeightAnchor.Fixed(VerticalAnchor.Absolute(int high)) && low > high) {
+            if (min.orElse(null) instanceof HeightAnchor.Fixed(VerticalAnchor(var typeLow, int low)) && typeLow == VerticalAnchor.Type.ABSOLUTE && max.orElse(null) instanceof HeightAnchor.Fixed(VerticalAnchor(var typeHigh, int high)) && typeHigh == VerticalAnchor.Type.ABSOLUTE && low > high) {
                 return DataResult.error(() -> "height range min " + low + " is above max " + high);
             }
             return DataResult.success(this);
@@ -60,7 +55,7 @@ public final class PlacementFilters {
 
         @Override
         public boolean test(Context context) {
-            var world = new WorldGenerationContext(context.generation().chunkGenerator(), context.generation().heightAccessor());
+            var world = VerticalAnchor.Context.from(context.generation().chunkGenerator(), context.generation().heightAccessor());
             HeightAnchor.Terrain terrain = (heightmap, mode) -> mode.measure(context.terrain(), heightmap, context.origin(), context.footprint());
             int bottom = check == Check.BOX ? context.footprint().minY() : context.origin().getY();
             int top = check == Check.BOX ? context.footprint().maxY() : context.origin().getY();
@@ -89,24 +84,6 @@ public final class PlacementFilters {
             public String getSerializedName() {
                 return name;
             }
-        }
-    }
-
-    /// Requires the block below the origin to be in `blocks`.
-    public record GroundCheck(TagKey<Block> blocks) implements PlacementFilter {
-        public static final MapCodec<GroundCheck> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
-                        TagKey.codec(Registries.BLOCK).fieldOf("blocks").forGetter(GroundCheck::blocks))
-                .apply(instance, GroundCheck::new));
-
-        @Override
-        public boolean test(Context context) {
-            BlockPos below = context.origin().below();
-            return context.terrain().column(below.getX(), below.getZ()).getBlock(below.getY()).is(blocks);
-        }
-
-        @Override
-        public PlacementFilterType type() {
-            return ASPlacementFilters.GROUND_CHECK.get();
         }
     }
 
@@ -265,7 +242,7 @@ public final class PlacementFilters {
         public boolean test(Context context) {
             var allowedBiomePredicate = biomes.<Predicate<Holder<Biome>>>map(set -> set::contains).orElse(context.generation().validBiome());
             var box = context.footprint().inflatedBy(margin, 0, margin);
-            var resolver = context.generation().biomeResolver();
+            var resolver = context.generation().noiseBiomeResolver();
             var minX = QuartPos.fromBlock(box.minX());
             var maxX = QuartPos.fromBlock(box.maxX());
             var minZ = QuartPos.fromBlock(box.minZ());

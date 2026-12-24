@@ -5,7 +5,7 @@ import com.ametrin.structures.util.ASLog;
 import com.mojang.serialization.Codec;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -24,6 +24,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BoundingBoxRenderable;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.ValueInput;
@@ -331,9 +332,8 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
 
     // The game would only see the change after the resources are built and reloaded.
     private static void useInGame(ServerLevel level, Identifier id, CompoundTag tag) {
-        var templates = level.getStructureTemplateManager();
-        templates.remove(id);
-        templates.getOrCreate(id).load(level.registryAccess().lookupOrThrow(Registries.BLOCK), TemplateContent.upgrade(level, tag));
+        var template = StructureTemplate.load(level.registryAccess().lookupOrThrow(Registries.BLOCK), TemplateContent.upgrade(level, tag));
+        level.getStructureTemplateManager().store(id, template);
     }
 
     private BlockPos corner() {
@@ -455,7 +455,7 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
 
     // Clients get the report instead of the base, which can be big.
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+    public CompoundTag getUpdateTag(HolderGetter.Provider registries) {
         var tag = saveCustomOnly(registries);
         tag.remove(BASE_KEY);
         tag.store(REPORT_KEY, LinkReport.CODEC, registries.createSerializationContext(NbtOps.INSTANCE), report);

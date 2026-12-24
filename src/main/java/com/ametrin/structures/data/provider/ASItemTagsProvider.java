@@ -1,26 +1,25 @@
 package com.ametrin.structures.data.provider;
 
-import com.ametrin.structures.AmetrinStructures;
 import com.ametrin.structures.registry.ASTags;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.data.PackOutput;
+import net.minecraft.data.tags.BlockItemTagsProvider;
 import net.minecraft.references.ItemIds;
-import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.common.data.BlockTagCopyingItemTagProvider;
+import net.neoforged.neoforge.common.data.ItemTagsProvider;
 
 import java.util.concurrent.CompletableFuture;
 
-public class ASItemTagsProvider extends BlockTagCopyingItemTagProvider {
-    public ASItemTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider, CompletableFuture<TagLookup<Block>> blockTags) {
-        super(output, lookupProvider, blockTags, AmetrinStructures.MOD_ID);
+public class ASItemTagsProvider extends ItemTagsProvider {
+    public ASItemTagsProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider) {
+        super(output, lookupProvider);
     }
 
     @Override
     protected void addTags(HolderLookup.Provider lookupProvider) {
-        copy(ASTags.Blocks.FOAM, ASTags.Items.FOAM);
+        new ASBlockItemTagsProvider(tags -> BlockItemTagsProvider.wrapForItems(tag(tags.item()))).run();
         tag(ASTags.Items.FOAM_DISSOLVER).add(ItemIds.AMETHYST_SHARD);
         tag(ASTags.Items.FOAM_INTERACTABLE)
-                .addTag(ASTags.Items.FOAM)
+                .addTag(ASTags.BlockItems.FOAM.item())
                 .addTag(ASTags.Items.FOAM_DISSOLVER);
     }
 }

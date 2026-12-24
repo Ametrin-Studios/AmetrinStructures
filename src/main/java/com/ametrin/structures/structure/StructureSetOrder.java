@@ -13,7 +13,7 @@ public final class StructureSetOrder {
 
     /// The order vanilla tries the set's structures in at `chunk`, until one fits.
     public static List<StructureSet.StructureSelectionEntry> of(StructureSet set, long levelSeed, ChunkPos chunk) {
-        // Keep in sync with ChunkGenerator#createStructures.
+        // Keep in sync with StructureSet#tryGenerateStartInChunk.
         var options = new ArrayList<>(set.structures());
         var random = new WorldgenRandom(new LegacyRandomSource(0L));
         random.setLargeFeatureSeed(levelSeed, chunk.x(), chunk.z());

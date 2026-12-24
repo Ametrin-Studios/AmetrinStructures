@@ -144,13 +144,6 @@ public abstract class ExtendedTemplateStructurePiece extends TemplateStructurePi
         return terrain.groundLevelDelta();
     }
 
-    // TODO 26.4: remove, PieceBeardifierModifier no longer requires it.
-    @SuppressWarnings("removal")
-    @Override
-    public int getGroundLevelDelta() {
-        return getBeardifierGroundLevelDelta();
-    }
-
     @Override
     public void postProcess(
             WorldGenLevel level,
