@@ -70,6 +70,7 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
     private static final String BASE_KEY = "base";
     private static final String REPORT_KEY = "report";
 
+    private static final BlockPos DEFAULT_OFFSET = new BlockPos(1, 0, 1);
     private static final int SHOWN_OBSTRUCTIONS = 3;
 
     record Result(boolean success, Component message) {}
@@ -87,7 +88,7 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
     private record Loaded(Object source, Object stamp, byte[] data, TemplateContent content) {}
 
     private String template = "";
-    private BlockPos offset = BlockPos.ZERO.above();
+    private BlockPos offset = DEFAULT_OFFSET;
     private Vec3i size = Vec3i.ZERO;
     private boolean includeEntities;
     // What the build and the resources last agreed on. The whole template, because a hash would change when Minecraft's format does.
@@ -427,7 +428,7 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         template = input.getStringOr(TEMPLATE_KEY, "");
-        offset = input.read(OFFSET_KEY, BlockPos.CODEC).orElse(new BlockPos(1, 0, 1));
+        offset = input.read(OFFSET_KEY, BlockPos.CODEC).orElse(DEFAULT_OFFSET);
         size = input.read(SIZE_KEY, Vec3i.CODEC).orElse(Vec3i.ZERO);
         includeEntities = input.getBooleanOr(INCLUDE_ENTITIES_KEY, false);
         base = input.read(BASE_KEY, Codec.BYTE_BUFFER).map(ByteBuffer::array).orElse(null);
