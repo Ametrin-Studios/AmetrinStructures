@@ -36,10 +36,12 @@ import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
 import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.*;
 import net.neoforged.testframework.junit.EphemeralTestServerProvider;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import java.util.*;
+import java.util.function.BiConsumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.IntStream;
@@ -202,6 +204,23 @@ class JigsawSourceTest {
         assertTrue(placesAt(server, source, 20));
     }
 
+    @Test
+    void theBuilderSetsTheCornerConstraintOnTheTemplate(MinecraftServer server) {
+        var constraint = aboveY(server, 20);
+        var built = new ArrayList<StructureTemplatePool>();
+        var pools = new JigsawPools(bootstrap(server, (_, pool) -> built.add(pool)), "test");
+        pools.pool("rooms", pool -> pool
+                .element("room", element -> element.cornerConstraint(constraint))
+                .repeated("shaft", Repeat.of(Direction.DOWN, 4), element -> element.cornerConstraint(constraint).maxCount(1))
+                .element("hall"));
+        var elements = built.getFirst().getTemplates().stream().map(Pair::getFirst).toList();
+        assertEquals(Optional.of(constraint), elements.get(0).getCornerConstraint());
+        var repeated = RepeatedPoolElement.unwrap(assertInstanceOf(ConditionalPoolElement.class, elements.get(1)));
+        assertNotNull(repeated);
+        assertEquals(Optional.of(constraint), repeated.element().getCornerConstraint());
+        assertEquals(Optional.empty(), elements.get(2).getCornerConstraint());
+    }
+
     private static boolean placesAt(MinecraftServer server, JigsawSource source, int y) {
         var pieces = new StructurePiecesBuilder();
         var context = new PieceSource.Context(context(server, 0), BlockPos.ZERO, Rotation.NONE, TerrainAdjustment.NONE, LiquidSettings.IGNORE_WATERLOGGING, Optional.empty(), Optional.empty());
@@ -356,7 +375,7 @@ class JigsawSourceTest {
                 .verticalPlacement(StartHeight.at(HeightAnchor.absolute(70)))
                 .build(bootstrap(server));
         var generated = assertInstanceOf(ExtendedStructure.Evaluation.Generated.class, structure.evaluateGenerationPoint(context(server, 0)));
-        var pieces = generated.stub().getPiecesBuilder().build().pieces();
+        var pieces = generated.stub().getPiecesBuilder().buildOrThrow().pieces();
         var start = (PoolElementStructurePiece) pieces.getFirst();
         assertEquals(70, start.getBoundingBox().minY());
         assertEquals(0, start.getGroundLevelDelta());
@@ -422,7 +441,7 @@ class JigsawSourceTest {
         var structure = new ModularStructure(settings, ExtendedStructureSettings.DEFAULT, new JigsawSource.Builder(start).size(0).build(),
                 StartHeight.at(HeightAnchor.absolute(64)), LiquidSettings.IGNORE_WATERLOGGING, Optional.of(Foundation.repeating()), Optional.empty());
         var generated = assertInstanceOf(ExtendedStructure.Evaluation.Generated.class, structure.evaluateGenerationPoint(context(server, 0)));
-        var placed = assertInstanceOf(ModularStructurePiece.class, generated.stub().getPiecesBuilder().build().pieces().getFirst());
+        var placed = assertInstanceOf(ModularStructurePiece.class, generated.stub().getPiecesBuilder().buildOrThrow().pieces().getFirst());
         assertEquals(Optional.of(Foundation.repeating()), assertInstanceOf(ExtendedSinglePoolElement.class, placed.getElement()).foundation());
         assertEquals(TerrainAdjustment.BEARD_THIN, placed.getTerrainAdjustment());
         var terrain = placed.getBeardifierBox();
@@ -488,7 +507,7 @@ class JigsawSourceTest {
         var source = new JigsawSource.Builder(start).size(0).build();
         var builder = new StructurePiecesBuilder();
         source.appendPieces(builder, new PieceSource.Context(context(server, 0), BlockPos.ZERO, Rotation.NONE, TerrainAdjustment.NONE, LiquidSettings.IGNORE_WATERLOGGING, Optional.empty(), processors));
-        return (PoolElementStructurePiece) builder.build().pieces().getFirst();
+        return (PoolElementStructurePiece) builder.buildOrThrow().pieces().getFirst();
     }
 
     private static Holder<StructureProcessorList> mossify(MinecraftServer server) {
@@ -519,7 +538,7 @@ class JigsawSourceTest {
         var generator = new NoiseBasedChunkGenerator(plains, registries.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD));
         for (int seed = 0; seed < SEEDS; seed++) {
             var vanilla = JigsawPlacement.addPieces(GenerationContexts.create(server, generator, plains, seed, biome -> true), source.startPool(), source.startJigsawName(), source.size().sample(RandomSource.create()), new BlockPos(0, y, 0), source.useExpansionHack(), Optional.empty(), source.maxDistanceFromCenter(), PoolAliasLookup.EMPTY, DimensionPadding.ZERO, LiquidSettings.IGNORE_WATERLOGGING);
-            var expected = vanilla.orElseThrow().getPiecesBuilder().build().pieces().stream().map(Placed::of).toList();
+            var expected = vanilla.orElseThrow().getPiecesBuilder().buildOrThrow().pieces().stream().map(Placed::of).toList();
 
             var context = GenerationContexts.create(server, generator, plains, seed, biome -> true);
             var pieces = new StructurePiecesBuilder();
@@ -528,7 +547,7 @@ class JigsawSourceTest {
             pieces.offsetPiecesVertically(y);
             assertTrue(pieceContext.place(pieces, new BlockPos(0, y, 0)));
 
-            assertEquals(expected, pieces.build().pieces().stream().map(Placed::of).toList(), "seed " + seed);
+            assertEquals(expected, pieces.buildOrThrow().pieces().stream().map(Placed::of).toList(), "seed " + seed);
         }
     }
 
@@ -539,7 +558,7 @@ class JigsawSourceTest {
         var pieceContext = new PieceSource.Context(context, BlockPos.ZERO, Rotation.getRandom(context.random()), TerrainAdjustment.NONE, LiquidSettings.IGNORE_WATERLOGGING, Optional.empty(), Optional.empty());
         source.appendPieces(pieces, pieceContext);
         assertTrue(pieceContext.place(pieces, BlockPos.ZERO));
-        return pieces.build().pieces();
+        return pieces.buildOrThrow().pieces();
     }
 
     // How often `template` appears in a village layout at each seed, with the houses pool's element for it replaced by `replace`.
@@ -616,10 +635,17 @@ class JigsawSourceTest {
     }
 
     private static BootstrapContext<Structure> bootstrap(MinecraftServer server) {
+        return bootstrap(server, (_, _) -> {
+            throw new UnsupportedOperationException();
+        });
+    }
+
+    private static <T> BootstrapContext<T> bootstrap(MinecraftServer server, BiConsumer<ResourceKey<T>, T> registered) {
         return new BootstrapContext<>() {
             @Override
-            public Holder.Reference<Structure> register(ResourceKey<Structure> key, Structure value) {
-                throw new UnsupportedOperationException();
+            public Holder.@Nullable Reference<T> register(ResourceKey<T> key, T value) {
+                registered.accept(key, value);
+                return null;
             }
 
             @Override

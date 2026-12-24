@@ -12,15 +12,13 @@ public final class ASClientConfig {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
     public static final ModConfigSpec.BooleanValue STRUCTURE_BLOCK_NAME_TAGS = BUILDER
-            .comment("Show a structure block's template name above it. Turn off if another mod replaces the structure block's renderer.")
+            .comment("Show a structure block's template name above it.")
             .translation(STRUCTURE_BLOCK_NAME_TAGS_KEY)
-            .gameRestart()
             .define("structure_block_name_tags", true);
 
     public static final ModConfigSpec.BooleanValue JIGSAW_NAME_TAGS = BUILDER
-            .comment("Show a jigsaw's pool above it. Turn off if another mod adds a renderer for jigsaws.")
+            .comment("Show a jigsaw's pool above it.")
             .translation(JIGSAW_NAME_TAGS_KEY)
-            .gameRestart()
             .define("jigsaw_name_tags", true);
 
     public static final ModConfigSpec.BooleanValue VANILLA_SCREEN_COMPLETIONS = BUILDER

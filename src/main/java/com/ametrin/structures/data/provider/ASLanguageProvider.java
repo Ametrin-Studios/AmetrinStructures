@@ -35,9 +35,9 @@ public class ASLanguageProvider extends LanguageProvider {
         foam();
         fixtureScreen();
         add(ASClientConfig.STRUCTURE_BLOCK_NAME_TAGS_KEY, "Structure Block Name Tags");
-        add(ASClientConfig.STRUCTURE_BLOCK_NAME_TAGS_KEY + ".tooltip", "Shows a structure block's template name above it. Turn this off if another mod replaces the structure block's renderer.");
+        add(ASClientConfig.STRUCTURE_BLOCK_NAME_TAGS_KEY + ".tooltip", "Shows a structure block's template name above it.");
         add(ASClientConfig.JIGSAW_NAME_TAGS_KEY, "Jigsaw Name Tags");
-        add(ASClientConfig.JIGSAW_NAME_TAGS_KEY + ".tooltip", "Shows a jigsaw's pool above it. Turn this off if another mod adds a renderer for jigsaws.");
+        add(ASClientConfig.JIGSAW_NAME_TAGS_KEY + ".tooltip", "Shows a jigsaw's pool above it.");
         add(ASClientConfig.VANILLA_SCREEN_COMPLETIONS_KEY, "Vanilla Screen Completions");
         add(ASClientConfig.VANILLA_SCREEN_COMPLETIONS_KEY + ".tooltip", "Suggests completions in the screens of structure blocks and jigsaws. Turn this off if another mod does too.");
         add(ASConfig.WATCH_TEMPLATES_KEY, "Watch Templates");
