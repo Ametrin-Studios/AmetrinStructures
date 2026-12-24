@@ -115,6 +115,9 @@ public record JigsawSource(
             if (dimensionPadding != DimensionPadding.ZERO && (box.minY() < generation.heightAccessor().getMinY() + dimensionPadding.bottom() || box.maxY() > generation.heightAccessor().getMaxY() - dimensionPadding.top())) {
                 return false;
             }
+            if (!JigsawAssembler.passesCornerConstraint(element, box, generation.randomState())) {
+                return false;
+            }
             var free = JigsawAssembler.freeSpace(box, placedOrigin.getY() + offset.getY(), maxDistanceFromCenter, generation.heightAccessor(), dimensionPadding);
             var others = pieces.buildOrThrow().pieces().stream().filter(piece -> piece != start).map(StructurePiece::getBoundingBox).toList();
             var assembler = new JigsawAssembler(context, pools::get, depth, useExpansionHack, aliases, maxBacktracks);

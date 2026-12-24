@@ -1,6 +1,7 @@
 package com.ametrin.structures.structure.jigsaw;
 
 import com.ametrin.structures.structure.*;
+import com.ametrin.structures.structure.filter.PlacementFilter;
 import com.ametrin.structures.structure.filter.PlacementFilters;
 import com.ametrin.structures.structure.modular.*;
 import com.google.gson.JsonParser;
@@ -33,10 +34,7 @@ import net.minecraft.world.level.levelgen.structure.pools.*;
 import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasBinding;
 import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
 import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
-import net.minecraft.world.level.levelgen.structure.templatesystem.BlockIgnoreProcessor;
-import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.*;
 import net.neoforged.testframework.junit.EphemeralTestServerProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -187,6 +185,39 @@ class JigsawSourceTest {
     }
 
     @Test
+    void cornerConstraintsLimitWherePiecesAttach(MinecraftServer server) throws CommandSyntaxException {
+        var pieces = Shaft.create(server, 1, List.of(), Optional.of(aboveY(server, 20)), Optional.empty()).assemble(server).orElseThrow();
+        assertEquals(3, pieces.size());
+        assertEquals(new BoundingBox(0, 20, 0, 0, 63, 0), pieces.get(1).getBoundingBox(), "checked for each copy, not the whole row");
+
+        var withoutBottom = Shaft.create(server, 1, List.of(), Optional.of(aboveY(server, 20)), Optional.of(aboveY(server, 20))).assemble(server).orElseThrow();
+        assertEquals(2, withoutBottom.size(), "the bottom would be at Y 19");
+    }
+
+    @Test
+    void aStartPieceThatFailsItsCornerConstraintRejectsTheSpot(MinecraftServer server) {
+        var element = new SinglePoolElement(Either.left(Identifier.withDefaultNamespace("igloo/top")), ExtendedSinglePoolElement.NO_PROCESSORS, StructureTemplatePool.Projection.RIGID, Optional.empty(), Optional.of(aboveY(server, 20)));
+        var source = new JigsawSource.Builder(Holder.direct(new StructureTemplatePool(holder(server, pool("empty")), List.of(Pair.of(element, 1))))).size(0).build();
+        assertFalse(placesAt(server, source, 19));
+        assertTrue(placesAt(server, source, 20));
+    }
+
+    private static boolean placesAt(MinecraftServer server, JigsawSource source, int y) {
+        var pieces = new StructurePiecesBuilder();
+        var context = new PieceSource.Context(context(server, 0), BlockPos.ZERO, Rotation.NONE, TerrainAdjustment.NONE, LiquidSettings.IGNORE_WATERLOGGING, Optional.empty(), Optional.empty());
+        source.appendPieces(pieces, context);
+        pieces.offsetPiecesVertically(y);
+        return context.place(pieces, new BlockPos(0, y, 0));
+    }
+
+    private static CornerConstraint aboveY(MinecraftServer server, int y) {
+        var ops = RegistryOps.create(JsonOps.INSTANCE, server.registryAccess());
+        return CornerConstraint.CODEC.parse(ops, JsonParser.parseString("""
+                [{"density_function": "minecraft:y", "acceptable_density": [%s, 1000], "required_corners": [8, 8]}]
+                """.formatted(y))).getOrThrow();
+    }
+
+    @Test
     void copiesGoInTheDirectionTurnedWithThePiece(MinecraftServer server) {
         var north = new RepeatedPoolElement(StructurePoolElement.single("igloo/top").apply(StructureTemplatePool.Projection.RIGID), Direction.NORTH, ConstantInt.of(3), 3, List.of());
         var templates = server.getStructureTemplateManager();
@@ -198,24 +229,28 @@ class JigsawSourceTest {
     /// A hub whose jigsaw points down into a shaft segment repeated down to Y 20, with a bottom attached below the last copy.
     private record Shaft(Function<ResourceKey<StructureTemplatePool>, Optional<? extends Holder<StructureTemplatePool>>> lookup, StructurePoolElement hub) {
         static Shaft create(MinecraftServer server, int minCopies) throws CommandSyntaxException {
-            var hub = element(server, "shaft/hub", """
+            var above = new PlacementFilters.HeightRange(Optional.of(HeightAnchor.absolute(20)), Optional.empty(), PlacementFilters.HeightRange.Check.ORIGIN);
+            return create(server, minCopies, List.of(above), Optional.empty(), Optional.empty());
+        }
+
+        static Shaft create(MinecraftServer server, int minCopies, List<PlacementFilter> filters, Optional<CornerConstraint> segmentConstraint, Optional<CornerConstraint> bottomConstraint) throws CommandSyntaxException {
+            var hub = element(server, "shaft/hub", Optional.empty(), """
                     {size: [1, 1, 1], entities: [], palette: [{id: "minecraft:jigsaw", properties: {orientation: "down_north"}}],
                      blocks: [{pos: [0, 0, 0], state: 0, nbt: {id: "minecraft:jigsaw", pool: "test:shaft", name: "minecraft:empty", target: "test:top", joint: "rollable", final_state: "minecraft:air"}}]}
                     """);
-            var segment = element(server, "shaft/segment", """
+            var segment = element(server, "shaft/segment", segmentConstraint, """
                     {size: [1, 2, 1], entities: [], palette: [{id: "minecraft:jigsaw", properties: {orientation: "up_north"}}, {id: "minecraft:jigsaw", properties: {orientation: "down_north"}}],
                      blocks: [
                        {pos: [0, 1, 0], state: 0, nbt: {id: "minecraft:jigsaw", pool: "minecraft:empty", name: "test:top", target: "minecraft:empty", joint: "rollable", final_state: "minecraft:air"}},
                        {pos: [0, 0, 0], state: 1, nbt: {id: "minecraft:jigsaw", pool: "test:bottoms", name: "minecraft:empty", target: "test:top", joint: "rollable", final_state: "minecraft:air"}}]}
                     """);
-            var bottom = element(server, "shaft/bottom", """
+            var bottom = element(server, "shaft/bottom", bottomConstraint, """
                     {size: [1, 1, 1], entities: [], palette: [{id: "minecraft:jigsaw", properties: {orientation: "up_north"}}],
                      blocks: [{pos: [0, 0, 0], state: 0, nbt: {id: "minecraft:jigsaw", pool: "minecraft:empty", name: "test:top", target: "minecraft:empty", joint: "rollable", final_state: "minecraft:air"}}]}
                     """);
             var registered = server.registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL);
             var empty = registered.getOrThrow(pool("empty"));
-            var above = new PlacementFilters.HeightRange(Optional.of(HeightAnchor.absolute(20)), Optional.empty(), PlacementFilters.HeightRange.Check.ORIGIN);
-            var repeated = new RepeatedPoolElement(segment, Direction.DOWN, ConstantInt.of(64), minCopies, List.of(above));
+            var repeated = new RepeatedPoolElement(segment, Direction.DOWN, ConstantInt.of(64), minCopies, filters);
             var pools = Map.of(
                     ResourceKey.create(Registries.TEMPLATE_POOL, Identifier.fromNamespaceAndPath("test", "shaft")), new StructureTemplatePool(empty, List.of(Pair.of(repeated, 1))),
                     ResourceKey.create(Registries.TEMPLATE_POOL, Identifier.fromNamespaceAndPath("test", "bottoms")), new StructureTemplatePool(empty, List.of(Pair.of(bottom, 1))));
@@ -232,10 +267,10 @@ class JigsawSourceTest {
             return new JigsawAssembler(pieceContext, lookup, 2, false, PoolAliasLookup.EMPTY, JigsawSource.DEFAULT_MAX_BACKTRACKS).assemble(start, hub, free, List.of());
         }
 
-        private static StructurePoolElement element(MinecraftServer server, String path, String snbt) throws CommandSyntaxException {
+        private static StructurePoolElement element(MinecraftServer server, String path, Optional<CornerConstraint> constraint, String snbt) throws CommandSyntaxException {
             var id = Identifier.fromNamespaceAndPath("test", path);
             server.getStructureTemplateManager().store(id, StructureTemplate.load(server.registryAccess().lookupOrThrow(Registries.BLOCK), TagParser.parseCompoundFully(snbt)));
-            return StructurePoolElement.single(id.toString()).apply(StructureTemplatePool.Projection.RIGID);
+            return new SinglePoolElement(Either.left(id), ExtendedSinglePoolElement.NO_PROCESSORS, StructureTemplatePool.Projection.RIGID, Optional.empty(), constraint);
         }
     }
 

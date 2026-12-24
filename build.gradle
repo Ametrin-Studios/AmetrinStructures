@@ -102,7 +102,7 @@ configurations {
 
 dependencies {
     compileOnly "curse.maven:xaeros-minimap-263420:${xaeros_minimap_file_id}"
-    localRuntime "curse.maven:xaeros-minimap-263420:${xaeros_minimap_file_id}"
+    // localRuntime "curse.maven:xaeros-minimap-263420:${xaeros_minimap_file_id}"
 
     testImplementation platform("org.junit:junit-bom:5.11.4")
     testImplementation "org.junit.jupiter:junit-jupiter"

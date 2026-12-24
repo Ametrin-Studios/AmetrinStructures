@@ -10,6 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.templatesystem.CornerConstraint;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
 
 import java.util.ArrayList;
@@ -172,6 +173,7 @@ public final class JigsawPools {
         private int minDepth = 0;
         private Optional<Integer> maxDepth = Optional.empty();
         private final List<PlacementFilter> filters = new ArrayList<>();
+        private Optional<CornerConstraint> cornerConstraint = Optional.empty();
 
         private Element() {
             super(processorLists);
@@ -218,8 +220,14 @@ public final class JigsawPools {
             return this;
         }
 
+        /// Only attaches where the noise at the corners of the piece's box passes `constraint`. Unlike filters, it also applies to a start piece, and [repeated][Pool#repeated] elements check it for each copy.
+        public Element cornerConstraint(CornerConstraint constraint) {
+            this.cornerConstraint = Optional.of(constraint);
+            return this;
+        }
+
         private Function<StructureTemplatePool.Projection, ? extends StructurePoolElement> build(Identifier template, Function<StructurePoolElement, StructurePoolElement> around) {
-            var single = element(template);
+            var single = element(template, cornerConstraint);
             Function<StructureTemplatePool.Projection, StructurePoolElement> element = projection -> around.apply(single.apply(projection));
             var min = minCount;
             var softMin = softMinCount.orElse(minCount);

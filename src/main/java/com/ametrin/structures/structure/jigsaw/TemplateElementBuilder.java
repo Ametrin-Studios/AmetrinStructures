@@ -9,6 +9,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.templatesystem.CornerConstraint;
 import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessorList;
@@ -85,12 +86,17 @@ public abstract class TemplateElementBuilder<B extends TemplateElementBuilder<B>
 
     /// The element for `template` with the settings as they are now.
     protected Function<StructureTemplatePool.Projection, ExtendedSinglePoolElement> element(Identifier template) {
+        return element(template, Optional.empty());
+    }
+
+    /// The element for `template` with the settings as they are now. Only jigsaw layouts check `cornerConstraint`.
+    protected Function<StructureTemplatePool.Projection, ExtendedSinglePoolElement> element(Identifier template, Optional<CornerConstraint> cornerConstraint) {
         var processors = this.processors != null ? this.processors : ExtendedSinglePoolElement.NO_PROCESSORS;
         var liquidSettings = this.liquidSettings;
         var processFoam = this.processFoam;
         var foundation = this.foundation;
         var terrainBox = this.terrainBox;
-        return projection -> new ExtendedSinglePoolElement(Either.left(template), processors, projection, liquidSettings, Optional.empty(), processFoam, foundation, terrainBox);
+        return projection -> new ExtendedSinglePoolElement(Either.left(template), processors, projection, liquidSettings, cornerConstraint, processFoam, foundation, terrainBox);
     }
 
     @SuppressWarnings("unchecked")

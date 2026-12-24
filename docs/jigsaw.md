@@ -100,6 +100,8 @@ pools.pool("tents", pool -> pool
 
 Vanilla's jigsaw structures ignore these limits. [`/ametrin structures check`](debugging.md#checking-structures) reports limited elements in them.
 
+`cornerConstraint(...)` sets vanilla's `corner_constraint`, which tests a density function at the corners of the piece's box, e.g. to keep a room buried or open into a cave. It also applies to a start piece, and vanilla's jigsaw structures follow it too.
+
 ## Repeating elements
 
 `repeated(name, repeat, ...)` adds a template like `element(...)`, placed as a row of copies, each moved by the template's size in a direction. Horizontal directions turn with the piece. The row is one piece, so a long shaft or tunnel takes up a single jigsaw depth.
@@ -199,6 +201,6 @@ A repeating element is an `ametrin_structures:repeated` that wraps the element, 
 }
 ```
 
-`count` is 1 to 256 or an int provider, and `min_count` defaults to 1. `filters` are optional.
+`count` is 1 to 256 or an int provider, and `min_count` defaults to 1. `filters` are optional. A `corner_constraint` on the wrapped element is checked for each copy that attaches.
 
 Reference: [`JigsawSource`](../src/main/java/com/ametrin/structures/structure/jigsaw/JigsawSource.java), [`JigsawPools`](../src/main/java/com/ametrin/structures/structure/jigsaw/JigsawPools.java), [`ConditionalPoolElement`](../src/main/java/com/ametrin/structures/structure/jigsaw/ConditionalPoolElement.java), [`RepeatedPoolElement`](../src/main/java/com/ametrin/structures/structure/jigsaw/RepeatedPoolElement.java) and [`ExtendedSinglePoolElement`](../src/main/java/com/ametrin/structures/structure/jigsaw/ExtendedSinglePoolElement.java).

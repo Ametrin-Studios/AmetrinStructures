@@ -1,6 +1,7 @@
 ## 0.5.0-beta
 - template link block, which pushes and pulls a structure template between a world and the project's resources without overwriting newer changes
 - (26.4+) remove the `ametrin_structures:ground_check` filter
+- (26.4+) jigsaw layouts follow the `corner_constraint` of pool elements, set with `cornerConstraint(...)` in `JigsawPools`
 
 ## 0.4.3-beta
 - new fixture textures

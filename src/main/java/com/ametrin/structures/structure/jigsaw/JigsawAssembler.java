@@ -14,13 +14,10 @@ import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.block.JigsawBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
-import net.minecraft.world.level.levelgen.structure.pools.DimensionPadding;
-import net.minecraft.world.level.levelgen.structure.pools.EmptyPoolElement;
-import net.minecraft.world.level.levelgen.structure.pools.JigsawJunction;
-import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
-import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.pools.*;
 import net.minecraft.world.level.levelgen.structure.pools.alias.PoolAliasLookup;
 import net.minecraft.world.level.levelgen.structure.structures.JigsawStructure;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -93,6 +90,10 @@ final class JigsawAssembler {
         int maxY = Math.min(centerY + maxDistance.vertical(), heightAccessor.getMaxY() - padding.top());
         var bounds = minY <= maxY ? new BoundingBox(centerX - horizontal, minY, centerZ - horizontal, centerX + horizontal, maxY, centerZ + horizontal) : null;
         return new Space(bounds, List.of(start));
+    }
+
+    static boolean passesCornerConstraint(StructurePoolElement element, BoundingBox box, RandomState randomState) {
+        return element.getCornerConstraint().map(constraint -> constraint.test(box, randomState)).orElse(true);
     }
 
     /// Grows the layout from `start`, which is already in place.
@@ -664,7 +665,7 @@ final class JigsawAssembler {
             return true;
         }
 
-        // As many copies as fit and pass the filters, up to a drawn count, or none if that's below the minimum.
+        // As many copies as fit and pass the filters and the element's corner constraint, up to a drawn count, or none if that's below the minimum.
         private @Nullable RepeatedPoolElement repeat(RepeatedPoolElement repeated, BlockPos position, Rotation rotation) {
             int wanted = repeated.count().sample(random);
             int copies = 0;
@@ -672,7 +673,7 @@ final class JigsawAssembler {
                 var copy = repeated.copyPosition(templates, position, rotation, copies);
                 var box = repeated.element().getBoundingBox(templates, copy, rotation);
                 var filterContext = new PlacementFilter.Context(context.generation(), copy, box, context.terrain());
-                if (!free.fits(box) || !repeated.filters().stream().allMatch(filter -> filter.test(filterContext))) {
+                if (!free.fits(box) || !passesCornerConstraint(repeated, box, context.generation().randomState()) || !repeated.filters().stream().allMatch(filter -> filter.test(filterContext))) {
                     break;
                 }
                 copies++;
@@ -697,6 +698,10 @@ final class JigsawAssembler {
         }
 
         private boolean passesFilters(StructurePoolElement element, Placement placement) {
+            // A repeated element's constraint applies to each copy instead of the whole row.
+            if (RepeatedPoolElement.unwrap(element) == null && !passesCornerConstraint(element, placement.box, context.generation().randomState())) {
+                return false;
+            }
             return !(element instanceof ConditionalPoolElement conditional) || conditional.passesFilters(new PlacementFilter.Context(context.generation(), placement.position, placement.box, context.terrain()));
         }
 
