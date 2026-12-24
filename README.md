@@ -5,6 +5,7 @@ An open source, low-boilerplate, data-driven structure library mod for Minecraft
 **The library is in beta.** Any update can contain breaking changes, so check the [changelog](changelog.md) before updating.
 
 - **Foam** - marker blocks for space that should stay air. Plain air in a template is treated as structure void. Foam can spread on its own to fill a region.
+- **Template links** - connect a build in your world with its template in the project. They show what changed and push/pull it without overwriting newer changes.
 - **Modular structures** - a built-in structure type that combines templates, jigsaw layouts and piece sources of your own. Everything is data driven, so pack authors can modify structures.
 - **Jigsaw layouts** - modular structures can grow vanilla style jigsaw layouts. Pool elements can be limited in how often, how deep and where they appear and helpers declare pools with less boilerplate.
 - **Even Spread placement** - spreads structures evenly with a minimum distance and no visible pattern. Has an optional structure tag based exclusion zone.

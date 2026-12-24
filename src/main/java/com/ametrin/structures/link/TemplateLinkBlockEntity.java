@@ -427,7 +427,7 @@ public class TemplateLinkBlockEntity extends BlockEntity implements BoundingBoxR
     protected void loadAdditional(ValueInput input) {
         super.loadAdditional(input);
         template = input.getStringOr(TEMPLATE_KEY, "");
-        offset = input.read(OFFSET_KEY, BlockPos.CODEC).orElse(BlockPos.ZERO.above());
+        offset = input.read(OFFSET_KEY, BlockPos.CODEC).orElse(new BlockPos(1, 0, 1));
         size = input.read(SIZE_KEY, Vec3i.CODEC).orElse(Vec3i.ZERO);
         includeEntities = input.getBooleanOr(INCLUDE_ENTITIES_KEY, false);
         base = input.read(BASE_KEY, Codec.BYTE_BUFFER).map(ByteBuffer::array).orElse(null);
