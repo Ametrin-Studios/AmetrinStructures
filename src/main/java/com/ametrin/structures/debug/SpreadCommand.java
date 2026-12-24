@@ -47,19 +47,19 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Function;
 import java.util.function.IntUnaryOperator;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 
-/// `/ametrin structures spread <structure|#tag> [radius] [color] [rejected]` reports where a structure,
-/// or the structures in a tag, would generate around the caller and why other candidate chunks fail.
-/// It doesn't generate anything, see [StructureSpread]. It stops after the nearest [#MAX_STRUCTURES] structures. `spread set <structure_set> …` does the same
-/// for all structures in a set, using only that set's placement.
+/// `/ametrin structures spread <structure_set> [radius] [color] [rejected]` reports where a set's structures
+/// would generate around the caller and why the other candidate chunks fail.
+/// It doesn't generate anything, see [StructureSpread]. It stops after the nearest [#MAX_STRUCTURES] structures of a set.
+/// `spread structure <structure|#tag> …`, `spread namespace <namespace> …` and `spread all …` report on every set that has
+/// one of those structures, and list the sets when there are several.
 ///
 /// With Xaero's Minimap installed, the spots also show up as waypoints in `color`, which defaults to a
-/// color based on the reported id. `rejected` adds the failed candidates inside the structures' biomes
+/// color based on the reported id. For `all` and `namespace` it defaults to a color based on each structure's id. `rejected` adds the failed candidates inside the structures' biomes
 /// in gray, and `rejected all` adds every failed candidate. Both replace all earlier waypoints.
 /// `spread clear` removes them.
 ///
-/// `spread set <structure_set> placement <placement>` uses that placement instead of the set's own.
+/// `spread <structure_set> placement <placement>` uses that placement instead of the set's own.
 /// `spread placement <placement> [radius] [color]` only reports the chunks a placement picks.
 /// `/ametrin structures visit next|previous|<number>` teleports a player through the spots of their
 /// last report, nearest first.
@@ -76,10 +76,18 @@ public final class SpreadCommand {
         public static final String LIMITED = "commands.ametrin_structures.spread.limited";
         public static final String CLEARED = "commands.ametrin_structures.spread.cleared";
         public static final String SET_UNUSED = "commands.ametrin_structures.spread.set_unused";
+        public static final String ALL = "commands.ametrin_structures.spread.all";
+        public static final String NAMESPACE = "commands.ametrin_structures.spread.namespace";
+        public static final String NONE_IN_DIMENSION = "commands.ametrin_structures.spread.none_in_dimension";
         public static final String NO_SET = "commands.ametrin_structures.spread.no_set";
         public static final String SUMMARY = "commands.ametrin_structures.spread.summary";
         public static final String GENERATED = "commands.ametrin_structures.spread.generated";
         public static final String REJECTED = "commands.ametrin_structures.spread.rejected";
+        public static final String SETS_SUMMARY = "commands.ametrin_structures.spread.sets_summary";
+        public static final String SET = "commands.ametrin_structures.spread.set";
+        public static final String SET_STRUCTURE = "commands.ametrin_structures.spread.set_structure";
+        public static final String SET_STRUCTURES = "commands.ametrin_structures.spread.set_structures";
+        public static final String SETS_WITHOUT_CANDIDATES = "commands.ametrin_structures.spread.sets_without_candidates";
         public static final String OUTSIDE_BIOME_HIDDEN = "commands.ametrin_structures.spread.outside_biome_hidden";
         public static final String WAYPOINTS_LIMITED = "commands.ametrin_structures.spread.waypoints_limited";
         public static final String HEIGHTS = "commands.ametrin_structures.spread.heights";
@@ -90,7 +98,6 @@ public final class SpreadCommand {
         public static final String TIMING = "commands.ametrin_structures.spread.timing";
         public static final String TIMING_STEP = "commands.ametrin_structures.spread.timing.step";
         public static final String TIMING_STEPS = "commands.ametrin_structures.spread.timing.steps";
-        public static final String TIMING_LIMITED = "commands.ametrin_structures.spread.timing.limited";
         public static final String VISIT_NONE = "commands.ametrin_structures.visit.none";
         public static final String VISIT_ARRIVED = "commands.ametrin_structures.visit.arrived";
         public static final String VISIT_ARRIVED_CANDIDATE = "commands.ametrin_structures.visit.arrived_candidate";
@@ -99,13 +106,17 @@ public final class SpreadCommand {
     }
 
     private static final int DEFAULT_RADIUS = 128;
+    /// For `all` and `namespace`, which are about what is nearby.
+    private static final int NEARBY_RADIUS = 32;
     private static final int MAX_RADIUS = 16_384;
-    /// Also for the chunks `spread placement` picks.
+    /// Per structure set, and for the chunks `spread placement` picks.
     private static final int MAX_STRUCTURES = 1000;
     private static final String VISIT_NEXT = "/ametrin structures visit next";
 
     private static final DynamicCommandExceptionType INVALID_PLACEMENT = new DynamicCommandExceptionType(
             error -> Component.translatableEscape(Keys.INVALID_PLACEMENT, error));
+    private static final DynamicCommandExceptionType UNKNOWN_NAMESPACE = new DynamicCommandExceptionType(
+            namespace -> Component.translatableEscape(CheckCommand.Keys.NONE, namespace));
     // Concentric ring positions are only computed once per world, for the sets' own placements.
     private static final SimpleCommandExceptionType RINGS_PLACEMENT = new SimpleCommandExceptionType(
             Component.translatable(Keys.RINGS_PLACEMENT));
@@ -114,8 +125,6 @@ public final class SpreadCommand {
 
     /// For found and for rejected spots each, nearest first, so a dense structure doesn't flood the map mod.
     private static final int MAX_WAYPOINTS = 1000;
-    /// Slowest first.
-    private static final int MAX_TIMINGS = 5;
 
     private static final List<TeamColor> WAYPOINT_COLORS = TeamColor.VALUES.stream()
             .filter(color -> color != TeamColor.BLACK && color != TeamColor.GRAY && color != TeamColor.DARK_GRAY && color != TeamColor.WHITE)
@@ -126,16 +135,16 @@ public final class SpreadCommand {
 
     private SpreadCommand() {}
 
-    private record Visits(ResourceKey<Level> dimension, TeamColor color, List<Stop> stops, int index) {
+    private record Visits(ResourceKey<Level> dimension, List<Stop> stops, int index) {
         Visits at(int index) {
-            return new Visits(dimension, color, stops, index);
+            return new Visits(dimension, stops, index);
         }
     }
 
     /// @param box empty for a chunk a placement picked
-    private record Stop(Identifier id, BlockPos origin, BlockPos target, Optional<BoundingBox> box) {
-        static Stop of(StructureSpread.Found spot) {
-            return new Stop(spot.id(), spot.origin(), spot.visit(), Optional.of(spot.box()));
+    private record Stop(Identifier id, TeamColor color, BlockPos origin, BlockPos target, Optional<BoundingBox> box) {
+        static Stop of(StructureSpread.Found spot, TeamColor color) {
+            return new Stop(spot.id(), color, spot.origin(), spot.visit(), Optional.of(spot.box()));
         }
     }
 
@@ -144,15 +153,27 @@ public final class SpreadCommand {
         enum Kind {
             STRUCTURE,
             TAG,
-            SET
+            SET,
+            NAMESPACE,
+            ALL;
+
+            /// Whether it reports structures that have nothing to do with each other.
+            boolean isMixed() {
+                return this == NAMESPACE || this == ALL;
+            }
         }
 
         static Target of(Kind kind, Identifier id, Predicate<Holder<Structure>> structures) {
-            return new Target(kind, id, set -> set.value().structures().stream().anyMatch(entry -> structures.test(entry.structure())), structures, null);
+            return new Target(kind, id, set -> set.unwrapKey().isPresent() && set.value().structures().stream().anyMatch(entry -> structures.test(entry.structure())), structures, null);
         }
 
-        Component name(TeamColor color) {
-            return Component.literal(kind == Kind.TAG ? "#" + id : id.toString()).withColor(color.textColor());
+        MutableComponent name() {
+            return switch (kind) {
+                case STRUCTURE, SET -> Component.literal(id.toString());
+                case TAG -> Component.literal("#" + id);
+                case NAMESPACE -> Component.translatable(Keys.NAMESPACE, id.getNamespace());
+                case ALL -> Component.translatable(Keys.ALL);
+            };
         }
     }
 
@@ -166,13 +187,15 @@ public final class SpreadCommand {
                 .then(Commands.literal("clear").executes(context -> clear(context.getSource())))
                 .then(Commands.literal("placement")
                         .then(withCandidateOptions(Commands.argument("placement", CompoundTagArgument.compoundTag()))))
-                .then(Commands.literal("set")
-                        .then(withOptions(Commands.argument("set", ResourceArgument.resource(Registries.STRUCTURE_SET)), SpreadCommand::set)
-                                .then(Commands.literal("placement")
-                                        .then(withOptions(
-                                                Commands.argument("placement", CompoundTagArgument.compoundTag()).suggests(SuggestionProviders.serverOnly(SpreadCommand::suggestSetPlacement)),
-                                                SpreadCommand::setWithPlacement)))))
-                .then(withOptions(Commands.argument("structure", ResourceOrTagArgument.resourceOrTag(Registries.STRUCTURE)), SpreadCommand::structures));
+                .then(withOptions(Commands.literal("all"), SpreadCommand::all, NEARBY_RADIUS))
+                .then(Commands.literal("namespace").then(withOptions(CheckCommand.namespace(), SpreadCommand::namespace, NEARBY_RADIUS)))
+                .then(Commands.literal("structure")
+                        .then(withOptions(Commands.argument("structure", ResourceOrTagArgument.resourceOrTag(Registries.STRUCTURE)), SpreadCommand::structures, DEFAULT_RADIUS)))
+                .then(withOptions(Commands.argument("set", ResourceArgument.resource(Registries.STRUCTURE_SET)), SpreadCommand::set, DEFAULT_RADIUS)
+                        .then(Commands.literal("placement")
+                                .then(withOptions(
+                                        Commands.argument("placement", CompoundTagArgument.compoundTag()).suggests(SuggestionProviders.serverOnly(SpreadCommand::suggestSetPlacement)),
+                                        SpreadCommand::setWithPlacement, DEFAULT_RADIUS))));
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> visit() {
@@ -187,8 +210,8 @@ public final class SpreadCommand {
                         }));
     }
 
-    private static <T extends ArgumentBuilder<CommandSourceStack, T>> T withOptions(T node, TargetArgument target) {
-        return node.executes(context -> spread(context, target.read(context), DEFAULT_RADIUS, null, Rejected.NONE))
+    private static <T extends ArgumentBuilder<CommandSourceStack, T>> T withOptions(T node, TargetArgument target, int defaultRadius) {
+        return node.executes(context -> spread(context, target.read(context), defaultRadius, null, Rejected.NONE))
                 .then(withRejected(Commands.argument("radius", IntegerArgument.integer(1, MAX_RADIUS)), target, _ -> null)
                         .then(withRejected(Commands.argument("color", TeamColorArgument.teamColor()), target, SpreadCommand::color)));
     }
@@ -217,9 +240,28 @@ public final class SpreadCommand {
                 tag -> Target.of(Target.Kind.TAG, tag.key().location(), argument));
     }
 
+    private static Target all(CommandContext<CommandSourceStack> context) {
+        return Target.of(Target.Kind.ALL, AmetrinStructures.locate("all"), SpreadCommand::hasId);
+    }
+
+    private static Target namespace(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        var namespace = StringArgument.getString(context, "namespace");
+        var registered = context.getSource().getServer().registryAccess().lookupOrThrow(Registries.STRUCTURE).listElementIds();
+        if (registered.noneMatch(key -> key.identifier().getNamespace().equals(namespace))) {
+            throw UNKNOWN_NAMESPACE.create(namespace);
+        }
+        return Target.of(Target.Kind.NAMESPACE, Identifier.fromNamespaceAndPath(namespace, "all"),
+                structure -> structure.unwrapKey().filter(key -> key.identifier().getNamespace().equals(namespace)).isPresent());
+    }
+
     private static Target set(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var key = ResourceArgument.getResource(context, "set", Registries.STRUCTURE_SET).key();
-        return new Target(Target.Kind.SET, key.identifier(), set -> set.is(key), _ -> true, null);
+        return new Target(Target.Kind.SET, key.identifier(), set -> set.is(key), SpreadCommand::hasId, null);
+    }
+
+    // Structures defined inline in a set have no id to report.
+    private static boolean hasId(Holder<Structure> structure) {
+        return structure.unwrapKey().isPresent();
     }
 
     private static Target setWithPlacement(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
@@ -268,7 +310,7 @@ public final class SpreadCommand {
 
     enum Rejected {
         NONE,
-        /// Only spots inside the biomes of a structure being looked for. The structure can't generate at the others anyway.
+        /// Only spots inside the biomes of the rejected structure. It can't generate at the others anyway.
         IN_BIOME,
         ALL;
 
@@ -280,17 +322,23 @@ public final class SpreadCommand {
     private static int spread(CommandContext<CommandSourceStack> context, Target target, int radius, @Nullable TeamColor color, Rejected rejected) {
         var source = context.getSource();
         Identifier reportId;
-        TeamColor waypointColor;
+        Function<Identifier, TeamColor> colors;
         Component name;
-        if (target.placement() == null) {
+        if (target.kind().isMixed()) {
             reportId = target.id();
-            waypointColor = color != null ? color : defaultColor(target.id());
-            name = target.name(waypointColor);
+            colors = color != null ? _ -> color : SpreadCommand::defaultColor;
+            name = target.name();
+        } else if (target.placement() == null) {
+            reportId = target.id();
+            var waypointColor = color != null ? color : defaultColor(target.id());
+            colors = _ -> waypointColor;
+            name = target.name().withColor(waypointColor.textColor());
         } else {
             int number = nextPlacementReport(source);
             reportId = target.id().withSuffix("/placement_" + number);
-            waypointColor = color != null ? color : randomColor();
-            name = Component.translatable(Keys.WITH_PLACEMENT, target.name(waypointColor), number);
+            var waypointColor = color != null ? color : randomColor();
+            colors = _ -> waypointColor;
+            name = Component.translatable(Keys.WITH_PLACEMENT, target.name().withColor(waypointColor.textColor()), number);
         }
         var level = source.getLevel();
         var center = ChunkPos.containing(BlockPos.containing(source.getPosition()));
@@ -307,10 +355,11 @@ public final class SpreadCommand {
                     }
                     // A player who left in the meantime was already removed. Storing their report would leak it.
                     if (player != null && !player.hasDisconnected()) {
-                        VISITS.put(player.getUUID(), new Visits(level.dimension(), waypointColor, report.found().stream().map(Stop::of).toList(), -1));
-                        sendWaypoints(player, reportId, level.dimension(), waypointColor, rejected, report);
+                        var stops = report.found().stream().map(spot -> Stop.of(spot, colors.apply(spot.id()))).toList();
+                        VISITS.put(player.getUUID(), new Visits(level.dimension(), stops, -1));
+                        sendWaypoints(player, reportId, level.dimension(), rejected, stops, report.rejectedSpots());
                     }
-                    send(source, target, name, rejected, report);
+                    send(source, target, radius, name, colors, rejected, report);
                 }, source.getServer());
         return 1;
     }
@@ -334,10 +383,10 @@ public final class SpreadCommand {
                         source.sendFailure(Component.translatable(Keys.FAILED, error.toString()));
                         return;
                     }
-                    var stops = candidates.spots().stream().map(spot -> new Stop(report, spot, spot, Optional.<BoundingBox>empty())).toList();
+                    var stops = candidates.spots().stream().map(spot -> new Stop(report, waypointColor, spot, spot, Optional.<BoundingBox>empty())).toList();
                     if (player != null && !player.hasDisconnected()) {
-                        VISITS.put(player.getUUID(), new Visits(level.dimension(), waypointColor, stops, -1));
-                        sendWaypoints(player, report, level.dimension(), waypointColor, Rejected.NONE, stops, List.of());
+                        VISITS.put(player.getUUID(), new Visits(level.dimension(), stops, -1));
+                        sendWaypoints(player, report, level.dimension(), Rejected.NONE, stops, List.of());
                     }
                     line(source, Component.translatable(Keys.CANDIDATES, name, candidates.spots().size(), candidates.radius()));
                     if (candidates.limited()) {
@@ -360,28 +409,22 @@ public final class SpreadCommand {
     }
 
     private static void sendWaypoints(
-            ServerPlayer player, Identifier report, ResourceKey<Level> dimension, TeamColor color, Rejected shownRejected,
-            StructureSpread.Report spread) {
-        sendWaypoints(player, report, dimension, color, shownRejected, spread.found().stream().map(Stop::of).toList(), spread.rejectedSpots());
-    }
-
-    private static void sendWaypoints(
-            ServerPlayer player, Identifier report, ResourceKey<Level> dimension, TeamColor color, Rejected shownRejected,
+            ServerPlayer player, Identifier report, ResourceKey<Level> dimension, Rejected shownRejected,
             List<Stop> stops, List<StructureSpread.RejectedSpot> rejectedSpots) {
         if (!player.connection.hasChannel(ASPayloads.SpreadWaypoints.TYPE)) {
             return;
         }
         var found = stops.stream()
                 .limit(MAX_WAYPOINTS)
-                .map(stop -> new ASPayloads.SpreadWaypoints.FoundSpot(stop.origin(), stop.id()))
+                .map(stop -> new ASPayloads.SpreadWaypoints.FoundSpot(stop.origin(), stop.id(), stop.color()))
                 .toList();
         var rejected = rejectedSpots.stream()
                 .filter(shownRejected::accepts)
                 .limit(MAX_WAYPOINTS)
-                .map(spot -> new ASPayloads.SpreadWaypoints.RejectedSpot(spot.position(), spot.reason().key(), spot.reason().argument()))
+                .map(spot -> new ASPayloads.SpreadWaypoints.RejectedSpot(spot.structure(), spot.position(), spot.reason().key(), spot.reason().argument()))
                 .toList();
         PacketDistributor.sendToPlayer(player, new ASPayloads.SpreadWaypoints(
-                report, dimension, color, shownRejected != Rejected.NONE, found, rejected));
+                report, dimension, shownRejected != Rejected.NONE, found, rejected));
     }
 
     private static int clear(CommandSourceStack source) throws CommandSyntaxException {
@@ -394,50 +437,101 @@ public final class SpreadCommand {
         return 1;
     }
 
-    private static void send(CommandSourceStack source, Target target, Component name, Rejected rejected, StructureSpread.Report report) {
-        if (report.structureSetCount() == 0) {
-            var reason = target.kind() == Target.Kind.SET ? Keys.SET_UNUSED : Keys.NO_SET;
-            source.sendFailure(Component.translatable(reason, name));
-            return;
-        }
-        int generated = report.found().size();
-        int percent = report.candidateCount() == 0 ? 0 : Math.round(100F * generated / report.candidateCount());
-        line(source, Component.translatable(Keys.SUMMARY, name, report.radius(), report.candidateCount(), generated, percent));
-        if (report.limited()) {
-            line(source, Component.translatable(Keys.LIMITED, MAX_STRUCTURES));
-        }
-        if (target.kind() != Target.Kind.STRUCTURE) {
-            report.found().stream()
-                    .collect(Collectors.groupingBy(StructureSpread.Found::id, Collectors.counting()))
-                    .entrySet().stream()
-                    .sorted(Map.Entry.<Identifier, Long>comparingByValue().reversed())
-                    .forEach(entry -> line(source, Component.translatable(
-                            Keys.GENERATED, entry.getKey().toString(), entry.getValue())));
+    private static void send(
+            CommandSourceStack source, Target target, int radius, Component name, Function<Identifier, TeamColor> colors, Rejected rejected,
+            StructureSpread.Report report) {
+        switch (report.sets().size()) {
+            case 0 -> {
+                var reason = switch (target.kind()) {
+                    case STRUCTURE, TAG -> Keys.NO_SET;
+                    case SET -> Keys.SET_UNUSED;
+                    case NAMESPACE, ALL -> Keys.NONE_IN_DIMENSION;
+                };
+                source.sendFailure(Component.translatable(reason, name));
+                return;
+            }
+            case 1 -> sendSet(source, target, name, colors, report);
+            default -> sendSets(source, radius, name, colors, report);
         }
 
-        report.rejections().entrySet().stream()
-                .sorted(Map.Entry.<StructureSpread.Reason, Integer>comparingByValue().reversed())
-                .forEach(entry -> line(source, Component.translatable(
-                        Keys.REJECTED, entry.getValue(), reason(entry.getKey()))));
         long shownRejected = report.rejectedSpots().stream().filter(rejected::accepts).count();
         long hiddenRejected = report.rejectedSpots().size() - shownRejected;
         if (hiddenRejected > 0) {
             line(source, Component.translatable(Keys.OUTSIDE_BIOME_HIDDEN, hiddenRejected));
         }
-        if (generated > MAX_WAYPOINTS || shownRejected > MAX_WAYPOINTS) {
+        if (report.found().size() > MAX_WAYPOINTS || shownRejected > MAX_WAYPOINTS) {
             line(source, Component.translatable(Keys.WAYPOINTS_LIMITED, MAX_WAYPOINTS));
         }
-        sendTimings(source, report.timings());
-        if (generated == 0) {
-            return;
+        if (!report.found().isEmpty()) {
+            sendNearest(source, report.found().getFirst().origin());
         }
+    }
 
-        var found = report.found();
+    /// Everything about the report's only set.
+    private static void sendSet(CommandSourceStack source, Target target, Component name, Function<Identifier, TeamColor> colors, StructureSpread.Report report) {
+        var set = report.sets().getFirst();
+        int generated = set.found().size();
+        int percent = set.candidateCount() == 0 ? 0 : Math.round(100F * generated / set.candidateCount());
+        line(source, Component.translatable(Keys.SUMMARY, name, set.radius(), set.candidateCount(), generated, percent));
+        if (set.limited()) {
+            line(source, Component.translatable(Keys.LIMITED, MAX_STRUCTURES));
+        }
+        for (var structure : set.structures()) {
+            if (target.kind() != Target.Kind.STRUCTURE) {
+                line(source, Component.translatable(Keys.GENERATED, structureName(structure, colors), structure.found().size()));
+            }
+            structure.rejections().entrySet().stream()
+                    .sorted(Map.Entry.<StructureSpread.Reason, Integer>comparingByValue().reversed())
+                    .forEach(entry -> line(source, Component.translatable(Keys.REJECTED, entry.getValue(), reason(entry.getKey()))));
+            if (!structure.found().isEmpty()) {
+                sendHeights(source, structure, report.found());
+            }
+            sendTiming(source, structure.timing());
+        }
+        sendSpacing(source, set.spacing());
+    }
+
+    /// One line per set, which runs the set's own report when clicked.
+    private static void sendSets(CommandSourceStack source, int radius, Component name, Function<Identifier, TeamColor> colors, StructureSpread.Report report) {
+        line(source, Component.translatable(Keys.SETS_SUMMARY, name, radius, report.found().size(), report.sets().size()));
+        var withCandidates = report.sets().stream().filter(set -> set.candidateCount() > 0).toList();
+        for (var set : withCandidates) {
+            var command = "/ametrin structures spread " + set.id() + " " + radius;
+            var id = Component.literal(set.id().toString()).withStyle(style -> style
+                    .withUnderlined(true)
+                    .withClickEvent(new ClickEvent.RunCommand(command))
+                    .withHoverEvent(new HoverEvent.ShowText(Component.literal(command))));
+            if (set.structures().size() == 1) {
+                id.withColor(colors.apply(set.structures().getFirst().id()).textColor());
+            }
+            line(source, Component.translatable(Keys.SET, id, set.found().size(), set.candidateCount()));
+            if (set.structures().size() > 1 && !set.found().isEmpty()) {
+                var structures = set.structures().stream()
+                        .filter(structure -> !structure.found().isEmpty())
+                        .map(structure -> Component.translatable(Keys.SET_STRUCTURE, structure.found().size(), structureName(structure, colors)))
+                        .toList();
+                line(source, Component.translatable(Keys.SET_STRUCTURES, ComponentUtils.formatList(structures, Component.literal(", "))));
+            }
+            if (set.limited()) {
+                line(source, Component.translatable(Keys.LIMITED, MAX_STRUCTURES));
+            }
+        }
+        int withoutCandidates = report.sets().size() - withCandidates.size();
+        if (withoutCandidates > 0) {
+            line(source, Component.translatable(Keys.SETS_WITHOUT_CANDIDATES, withoutCandidates));
+        }
+    }
+
+    private static Component structureName(StructureSpread.StructureReport structure, Function<Identifier, TeamColor> colors) {
+        return Component.literal(structure.id().toString()).withColor(colors.apply(structure.id()).textColor());
+    }
+
+    /// @param visits all found spots, in the order `visit` numbers them
+    private static void sendHeights(CommandSourceStack source, StructureSpread.StructureReport structure, List<StructureSpread.Found> visits) {
+        var found = structure.found();
         var byHeight = Comparator.comparingInt((StructureSpread.Found spot) -> spot.origin().getY());
-        line(source, Component.translatable(Keys.HEIGHTS, String.format("%.1f", report.startHeights().getAverage()),
-                visitable(source, found, Collections.min(found, byHeight)), visitable(source, found, Collections.max(found, byHeight))));
-        sendSpacing(source, report.spacing());
-        sendNearest(source, report.found().getFirst().origin());
+        line(source, Component.translatable(Keys.HEIGHTS, String.format("%.1f", structure.startHeights().getAverage()),
+                visitable(source, visits, Collections.min(found, byHeight)), visitable(source, visits, Collections.max(found, byHeight))));
     }
 
     /// The spot's height and coordinates. For a player, clicking them visits the spot.
@@ -470,24 +564,21 @@ public final class SpreadCommand {
         }
     }
 
-    private static void sendTimings(CommandSourceStack source, List<StructureSpread.Timing> timings) {
-        for (var timing : timings.subList(0, Math.min(timings.size(), MAX_TIMINGS))) {
-            line(source, Component.translatable(Keys.TIMING,
-                    timing.id().toString(), duration(timing.nanos()), timing.attempts(), duration((double) timing.nanos() / Math.max(timing.attempts(), 1))));
-            if (timing.steps().isEmpty()) {
-                continue;
-            }
-            var steps = timing.steps().entrySet().stream()
-                    .map(entry -> Component.translatable(Keys.TIMING_STEP,
-                            Component.translatable(entry.getKey().translationKey(), entry.getKey().argument()),
-                            duration(entry.getValue()),
-                            Math.round(100.0 * entry.getValue() / Math.max(timing.nanos(), 1))))
-                    .toList();
-            line(source, Component.translatable(Keys.TIMING_STEPS, ComponentUtils.formatList(steps, Component.literal(", "))));
+    private static void sendTiming(CommandSourceStack source, StructureSpread.Timing timing) {
+        if (timing.attempts() == 0) {
+            return;
         }
-        if (timings.size() > MAX_TIMINGS) {
-            line(source, Component.translatable(Keys.TIMING_LIMITED, MAX_TIMINGS));
+        line(source, Component.translatable(Keys.TIMING, duration(timing.nanos()), timing.attempts(), duration((double) timing.nanos() / timing.attempts())));
+        if (timing.steps().isEmpty()) {
+            return;
         }
+        var steps = timing.steps().entrySet().stream()
+                .map(entry -> Component.translatable(Keys.TIMING_STEP,
+                        Component.translatable(entry.getKey().translationKey(), entry.getKey().argument()),
+                        duration(entry.getValue()),
+                        Math.round(100.0 * entry.getValue() / Math.max(timing.nanos(), 1))))
+                .toList();
+        line(source, Component.translatable(Keys.TIMING_STEPS, ComponentUtils.formatList(steps, Component.literal(", "))));
     }
 
     private static String duration(double nanos) {
@@ -522,7 +613,7 @@ public final class SpreadCommand {
 
         source.sendSuccess(() -> stop.box()
                 .map(box -> Component.translatable(Keys.VISIT_ARRIVED,
-                        index + 1, count, Component.literal(stop.id().toString()).withColor(visits.color().textColor()), coordinates(stop.origin()),
+                        index + 1, count, Component.literal(stop.id().toString()).withColor(stop.color().textColor()), coordinates(stop.origin()),
                         box.getXSpan() + "×" + box.getYSpan() + "×" + box.getZSpan()))
                 .orElseGet(() -> Component.translatable(Keys.VISIT_ARRIVED_CANDIDATE, index + 1, count, coordinates(stop.origin()))), false);
         return index + 1;

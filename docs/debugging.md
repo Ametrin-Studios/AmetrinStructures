@@ -3,18 +3,20 @@
 ## Spread report
 
 ```
-/ametrin structures spread <structure|#tag> [radius] [color] [rejected [all]]
-/ametrin structures spread set <structure_set> [radius] [color] [rejected [all]]
+/ametrin structures spread <structure_set> [radius] [color] [rejected [all]]
+/ametrin structures spread structure <structure|#tag> [radius] [color] [rejected [all]]
+/ametrin structures spread namespace <namespace> [radius] [color] [rejected [all]]
+/ametrin structures spread all [radius] [color] [rejected [all]]
 ```
 
-Reports where a structure would generate around you and why it doesn't generate in other spots. It doesn't generate anything. It needs operator permissions.
+Reports where the structures of a set would generate around you and why they don't generate in other spots. It doesn't generate anything. It needs operator permissions.
 
-- With a tag, it reports all structures in the tag, through every structure set that has one of them.
-- With `set`, it reports all structures in that set, using only that set's placement. This is useful to check how a set spreads, e.g. one whose structures take each other's spots.
-- For a tag or a set, the report also counts the spots per structure.
-- `radius` is in chunks, defaults to 128 and goes up to 16384. The report stops after the nearest 1000 structures, so a large radius is only slow when the structure is rare.
-- The report shows how many candidate chunks the placement picked and how many of them generate, the most common reasons for the rest, the start heights with where the lowest and highest spots are, the average and smallest distance between spots, and the nearest spot.
-- It also times the slowest structures: the total time and the time per candidate chunk to find spots and build pieces. For this library's structures, the time is split into the biome pre-check, creating the pieces, finding the start height and each filter. The first report after starting the game also loads templates and warms up the JVM, so run it twice before you trust the numbers. Placing blocks isn't timed, because the report doesn't place anything.
+- `structure`, `namespace` and `all` report on every set that has one of those structures, but only count the structures you asked for. The others in the set can still take their spots.
+- If that's more than one set, you get a line per set with how many of its candidate chunks generate. Click it for the set's own report.
+- `radius` is in chunks, defaults to 128, or 32 for `all` and `namespace`, and goes up to 16384. The report stops after the nearest 1000 structures of each set, so a large radius is only slow when there are many sets or the structures are rare.
+- A set's report shows how many candidate chunks its placement picked and how many of them generate, the average and smallest distance between spots, and the nearest spot.
+- For each structure it shows how many spots it got, the reasons it didn't get the others, and the start heights with where the lowest and highest spots are. The spots and the reasons add up to the candidate chunks, so a chunk where nothing generates counts once for every structure.
+- It also times each structure: the total time and the time per try to find spots and build pieces. For this library's structures, the time is split into the biome pre-check, creating the pieces, finding the start height and each filter. The first report after starting the game also loads templates and warms up the JVM, so run it twice before you trust the numbers. Placing blocks isn't timed, because the report doesn't place anything.
 - This library's modular structures, and other `ExtendedStructure`s, give specific reasons: wrong biome, empty start height range, which filter failed, another structure in the same set taking the spot, or another structure being picked first for one with `onlyWhenPickedFirst()`. Other structures can only say they found no spot.
 
 To tune filters, change a value, run datagen, reopen the world and run the report again. The report doesn't depend on which chunks exist, so you can keep using the same world.
@@ -22,13 +24,13 @@ To tune filters, change a value, run datagen, reopen the world and run the repor
 ### Trying placements
 
 ```
-/ametrin structures spread set <structure_set> placement <placement> [radius] [color] [rejected [all]]
+/ametrin structures spread <structure_set> placement <placement> [radius] [color] [rejected [all]]
 /ametrin structures spread placement <placement> [radius] [color]
 ```
 
 Try a placement without running datagen or reopening the world. `<placement>` is the `placement` of a structure set written as SNBT, e.g. `{type:"ametrin_structures:even_spread",salt:1,min_distance:20}`.
 
-- `set … placement` reports the set like above, but with this placement. Press Tab to fill in the set's current placement and edit it.
+- `<structure_set> placement` reports the set like above, but with this placement. Press Tab to fill in the set's current placement and edit it.
 - `placement` only reports which chunks the placement picks, no matter what would generate there: how many, their spacing and the nearest one. It's fast even for large radii. Its waypoints and visits are the picked chunks.
 - Each run gets a number and keeps the waypoints of earlier runs, in a random color unless you pass `color`. That way you can compare placements on the map. `rejected` still replaces all waypoints, and `spread clear` resets the numbering.
 - Concentric rings are computed when the world loads, so they can't be tried this way.
@@ -43,9 +45,9 @@ Teleports you through the spots of your last report, nearest first.
 
 ### Map waypoints
 
-With [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) installed, the spots also appear as waypoints, named after the structure at each spot. They use `color`, or a color based on the reported id. Reports for different structures, tags or sets stay on the map together, so you can compare them.
+With [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) installed, the spots also appear as waypoints, named after the structure at each spot. They use `color`, or a color based on the reported id. For `all` and `namespace`, each structure gets the color it has in its own report, so some can share one. Reports for different structures, tags or sets stay on the map together, so you can compare them.
 
-- `rejected` adds the failed spots inside the structure's biomes as gray waypoints, named after the reason. `rejected all` adds every failed spot.
+- `rejected` adds the failed spots inside the structure's biomes as gray waypoints, named after the structure and the reason. In a set with several structures, each spot shows only one of them, preferably one whose biome is there. `rejected all` adds every failed spot.
 - Both remove all earlier waypoints first, so the gray spots don't get mixed up with another report's.
 - `/ametrin structures spread clear` removes all of them.
 

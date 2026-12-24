@@ -32,7 +32,7 @@ import java.util.Optional;
 // Bump [#PROTOCOL_VERSION] whenever a wire shape changes.
 @ApiStatus.Internal
 public final class ASPayloads {
-    public static final String PROTOCOL_VERSION = "7";
+    public static final String PROTOCOL_VERSION = "8";
 
     private ASPayloads() {}
 
@@ -159,12 +159,11 @@ public final class ASPayloads {
     /// Server to client: the spots of a spread report, for a map mod to show as waypoints. Earlier
     /// waypoints of the same report are replaced, those of others kept for comparison.
     ///
-    /// @param report     the structure, structure tag or structure set reported on
+    /// @param report     identifies what was reported on, e.g. the id of a structure, tag or set
     /// @param replaceAll whether to drop every earlier spread waypoint first, so rejected spots are not mixed up with another report's
     public record SpreadWaypoints(
             Identifier report,
             ResourceKey<Level> dimension,
-            TeamColor color,
             boolean replaceAll,
             List<FoundSpot> found,
             List<RejectedSpot> rejected)
@@ -175,24 +174,26 @@ public final class ASPayloads {
         public static final StreamCodec<ByteBuf, SpreadWaypoints> STREAM_CODEC = StreamCodec.composite(
                 Identifier.STREAM_CODEC, SpreadWaypoints::report,
                 ResourceKey.streamCodec(Registries.DIMENSION), SpreadWaypoints::dimension,
-                TeamColor.STREAM_CODEC, SpreadWaypoints::color,
                 ByteBufCodecs.BOOL, SpreadWaypoints::replaceAll,
                 FoundSpot.STREAM_CODEC.apply(ByteBufCodecs.list()), SpreadWaypoints::found,
                 RejectedSpot.STREAM_CODEC.apply(ByteBufCodecs.list()), SpreadWaypoints::rejected,
                 SpreadWaypoints::new);
 
         /// @param structure the structure that generates at `position`
-        public record FoundSpot(BlockPos position, Identifier structure) {
+        public record FoundSpot(BlockPos position, Identifier structure, TeamColor color) {
             public static final StreamCodec<ByteBuf, FoundSpot> STREAM_CODEC = StreamCodec.composite(
                     BlockPos.STREAM_CODEC, FoundSpot::position,
                     Identifier.STREAM_CODEC, FoundSpot::structure,
+                    TeamColor.STREAM_CODEC, FoundSpot::color,
                     FoundSpot::new);
         }
 
+        /// @param structure the structure that was rejected
         /// @param reason   why it failed, the key of `waypoint.ametrin_structures.rejected.<reason>`
         /// @param argument the filter or structure the reason names, or empty
-        public record RejectedSpot(BlockPos position, String reason, String argument) {
+        public record RejectedSpot(Identifier structure, BlockPos position, String reason, String argument) {
             public static final StreamCodec<ByteBuf, RejectedSpot> STREAM_CODEC = StreamCodec.composite(
+                    Identifier.STREAM_CODEC, RejectedSpot::structure,
                     BlockPos.STREAM_CODEC, RejectedSpot::position,
                     ByteBufCodecs.STRING_UTF8, RejectedSpot::reason,
                     ByteBufCodecs.STRING_UTF8, RejectedSpot::argument,

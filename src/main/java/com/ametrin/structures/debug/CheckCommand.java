@@ -2,6 +2,7 @@ package com.ametrin.structures.debug;
 
 import com.ametrin.structures.util.ASLog;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -43,13 +44,17 @@ public final class CheckCommand {
     static LiteralArgumentBuilder<CommandSourceStack> check() {
         return Commands.literal("check")
                 .executes(context -> check(context.getSource(), null))
-                .then(Commands.argument("namespace", StringArgument.word())
-                        .suggests(SuggestionProviders.serverOnly((server, _, builder) -> SuggestionContext.suggest(
-                                server.registryAccess().lookupOrThrow(Registries.STRUCTURE).listElementIds()
-                                        .map(key -> key.identifier().getNamespace())
-                                        .distinct(),
-                                builder)))
-                        .executes(context -> check(context.getSource(), StringArgument.getString(context, "namespace"))));
+                .then(namespace().executes(context -> check(context.getSource(), StringArgument.getString(context, "namespace"))));
+    }
+
+    /// The argument `namespace`, which suggests every namespace that has structures.
+    static RequiredArgumentBuilder<CommandSourceStack, String> namespace() {
+        return Commands.argument("namespace", StringArgument.word())
+                .suggests(SuggestionProviders.serverOnly((server, _, builder) -> SuggestionContext.suggest(
+                        server.registryAccess().lookupOrThrow(Registries.STRUCTURE).listElementIds()
+                                .map(key -> key.identifier().getNamespace())
+                                .distinct(),
+                        builder)));
     }
 
     private static int check(CommandSourceStack source, @Nullable String namespace) {

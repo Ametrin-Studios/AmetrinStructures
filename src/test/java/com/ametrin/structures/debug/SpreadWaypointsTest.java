@@ -10,7 +10,8 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 /// Waypoint colors picked by id, and the packet that carries the spots to the client.
 class SpreadWaypointsTest {
@@ -29,11 +30,10 @@ class SpreadWaypointsTest {
         var payload = new ASPayloads.SpreadWaypoints(
                 Identifier.fromNamespaceAndPath("examplemod", "ruins"),
                 Level.OVERWORLD,
-                TeamColor.GOLD,
                 true,
-                List.of(new ASPayloads.SpreadWaypoints.FoundSpot(new BlockPos(10, 64, -20), Identifier.fromNamespaceAndPath("examplemod", "ruined_tower")),
-                        new ASPayloads.SpreadWaypoints.FoundSpot(new BlockPos(-300, 71, 42), Identifier.fromNamespaceAndPath("examplemod", "ruined_hut"))),
-                List.of(new ASPayloads.SpreadWaypoints.RejectedSpot(new BlockPos(5, 60, 5), "filter", "ametrin_structures:flatness")));
+                List.of(new ASPayloads.SpreadWaypoints.FoundSpot(new BlockPos(10, 64, -20), Identifier.fromNamespaceAndPath("examplemod", "ruined_tower"), TeamColor.GOLD),
+                        new ASPayloads.SpreadWaypoints.FoundSpot(new BlockPos(-300, 71, 42), Identifier.fromNamespaceAndPath("examplemod", "ruined_hut"), TeamColor.AQUA)),
+                List.of(new ASPayloads.SpreadWaypoints.RejectedSpot(Identifier.fromNamespaceAndPath("examplemod", "ruined_hut"), new BlockPos(5, 60, 5), "filter", "ametrin_structures:flatness")));
         var buffer = Unpooled.buffer();
         ASPayloads.SpreadWaypoints.STREAM_CODEC.encode(buffer, payload);
         assertEquals(payload, ASPayloads.SpreadWaypoints.STREAM_CODEC.decode(buffer));

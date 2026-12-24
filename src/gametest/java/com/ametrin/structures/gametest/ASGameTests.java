@@ -3,6 +3,7 @@ package com.ametrin.structures.gametest;
 import com.ametrin.structures.AmetrinStructures;
 import com.ametrin.structures.debug.LayoutGameTests;
 import com.ametrin.structures.debug.LootStatsGameTests;
+import com.ametrin.structures.debug.SpreadGameTests;
 import com.ametrin.structures.link.TemplateLinkGameTests;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.FunctionGameTestInstance;
@@ -43,6 +44,7 @@ public final class ASGameTests {
         }
         LootStatsGameTests.TESTS.forEach((name, test) -> tests.add(new GameTest(name, EMPTY, test)));
         LayoutGameTests.TESTS.forEach((name, test) -> tests.add(new GameTest(name, EMPTY, test)));
+        SpreadGameTests.TESTS.forEach((name, test) -> tests.add(new GameTest(name, EMPTY, test)));
         // The empty structure is too small for their builds.
         TemplateLinkGameTests.TESTS.forEach((name, test) -> tests.add(new GameTest(name, FixtureLayout.STRUCTURE, test)));
         return tests;

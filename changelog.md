@@ -1,6 +1,8 @@
 ## 0.5.1-beta
 - `ReplaceBlockProcessor` can pick from several weighted replacements, and `chance` defaults to 1
 - `ReplaceBlockProcessor.replace(...)` builder, replaces the constructors and `ReplaceBlockProcessor.Condition`
+- `/ametrin structures spread` now takes a structure set and reports each of its structures separately. Use `spread structure <structure|#tag>` for individual structures.
+- `/ametrin structures spread all` and `spread namespace <namespace>` report  nearby structures
 
 ## 0.5.0-beta
 - template link block, which pushes and pulls a structure template between a world and the project's resources without overwriting newer changes

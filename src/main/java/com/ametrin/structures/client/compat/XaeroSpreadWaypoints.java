@@ -42,18 +42,16 @@ final class XaeroSpreadWaypoints {
         manager.clearOrigin(foundOrigin);
         manager.clearOrigin(rejectedOrigin);
 
-        // Xaero's first 16 colors are the team colors, in the same order.
-        var color = WaypointColor.fromIndex(payload.color().ordinal());
         var found = manager.get(foundOrigin);
         for (int i = 0; i < payload.found().size(); i++) {
             var spot = payload.found().get(i);
             var pos = spot.position();
+            // Xaero's first 16 colors are the team colors, in the same order.
+            var color = WaypointColor.fromIndex(spot.color().ordinal());
             // Numbered across the whole report, matching `visit <number>`.
             var structure = spot.structure().getPath();
             found.add(Integer.toString(i), new Waypoint(pos.getX(), pos.getY(), pos.getZ(), structure + " " + (i + 1), initials(structure), color, WaypointPurpose.NORMAL));
         }
-
-        var name = payload.report().getPath();
 
         var rejected = manager.get(rejectedOrigin);
         for (int i = 0; i < payload.rejected().size(); i++) {
@@ -62,7 +60,7 @@ final class XaeroSpreadWaypoints {
             // Drop the namespace to keep the label short. The full id is in the chat report.
             var argument = spot.argument().substring(spot.argument().indexOf(':') + 1);
             var label = I18n.get(SpreadWaypointsClient.rejectedKey(spot.reason()), argument);
-            rejected.add(Integer.toString(i), new Waypoint(pos.getX(), pos.getY(), pos.getZ(), name + ": " + label, "x", WaypointColor.GRAY, WaypointPurpose.NORMAL));
+            rejected.add(Integer.toString(i), new Waypoint(pos.getX(), pos.getY(), pos.getZ(), spot.structure().getPath() + ": " + label, "x", WaypointColor.GRAY, WaypointPurpose.NORMAL));
         }
     }
 

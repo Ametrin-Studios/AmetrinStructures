@@ -18,8 +18,8 @@ import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
-import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 import org.jspecify.annotations.Nullable;
 
 import java.util.*;
@@ -45,13 +45,14 @@ public final class StructureSpread {
         public static final Reason NOT_PICKED_FIRST = new Reason("not_picked_first", "");
 
         static final String FILTER = "filter";
+        static final String TAKEN = "taken";
 
         public static Reason filtered(String filter) {
             return new Reason(FILTER, filter);
         }
 
         public static Reason takenBy(String structure) {
-            return new Reason("taken", structure);
+            return new Reason(TAKEN, structure);
         }
 
         public String translationKey() {
@@ -61,17 +62,14 @@ public final class StructureSpread {
 
     public record Found(Holder<Structure> structure, BlockPos origin, BoundingBox box, BlockPos visit) {
         public Identifier id() {
-            return structure.unwrapKey().orElseThrow().identifier();
+            return StructureSpread.id(structure);
         }
     }
 
-    public record RejectedSpot(BlockPos position, Reason reason, boolean inBiome) {}
+    /// @param inBiome whether `position` is in one of the structure's biomes
+    public record RejectedSpot(Identifier structure, BlockPos position, Reason reason, boolean inBiome) {}
 
-    public record Timing(Holder<Structure> structure, long nanos, int attempts, Map<Step, Long> steps) {
-        public Identifier id() {
-            return structure.unwrapKey().orElseThrow().identifier();
-        }
-    }
+    public record Timing(long nanos, int attempts, Map<Step, Long> steps) {}
 
     /// @param argument names a filter or is empty
     public record Step(String key, String argument) {
@@ -92,22 +90,31 @@ public final class StructureSpread {
         }
     }
 
-    /// @param radius         how far it looked, in chunks. When it stopped at the limit, the distance of the last structure.
-    /// @param limited        whether it stopped at the limit
-    /// @param candidateCount chunks the sets' placement picked
-    /// @param rejectedSpots  candidates that failed, nearest first; only when asked for
-    /// @param spacing        each spot's horizontal distance to the closest other one (in blocks); empty with fewer than 2 spots
-    public record Report(int structureSetCount, int radius, boolean limited, int candidateCount, Map<Reason, Integer> rejections, List<Found> found,
-                         List<RejectedSpot> rejectedSpots, Optional<DoubleSummaryStatistics> spacing, List<Timing> timings) {
+    /// How one structure did at its set's candidate chunks. The found spots and the rejections add up to the set's candidates.
+    public record StructureReport(Identifier id, List<Found> found, Map<Reason, Integer> rejections, Timing timing) {
         public IntSummaryStatistics startHeights() {
             return found.stream().mapToInt(spot -> spot.origin().getY()).summaryStatistics();
         }
     }
 
-    /// @param radius  as in [Report]
-    /// @param limited as in [Report]
+    /// @param radius         how far it looked, in chunks. When it stopped at the limit, the distance of the last structure.
+    /// @param limited        whether it stopped at the limit
+    /// @param candidateCount chunks the set's placement picked
+    /// @param structures     the targets in the set, those with the most spots first
+    /// @param rejectedSpots  candidates where no target generated, with the most useful reason. Only when asked for.
+    /// @param spacing        each spot's horizontal distance to the closest other one (in blocks); empty with fewer than 2 spots
+    public record SetReport(Identifier id, int radius, boolean limited, int candidateCount, List<StructureReport> structures, List<Found> found,
+                            List<RejectedSpot> rejectedSpots, Optional<DoubleSummaryStatistics> spacing) {}
+
+    /// @param sets          those with the most spots first
+    /// @param found         of all sets, nearest first
+    /// @param rejectedSpots of all sets, nearest first
+    public record Report(List<SetReport> sets, List<Found> found, List<RejectedSpot> rejectedSpots) {}
+
+    /// @param radius  as in [SetReport]
+    /// @param limited as in [SetReport]
     /// @param spots   the picked chunks' centers on the surface, nearest first
-    /// @param spacing as in [Report]
+    /// @param spacing as in [SetReport]
     public record Candidates(int radius, boolean limited, List<BlockPos> spots, Optional<DoubleSummaryStatistics> spacing) {}
 
     // Compares every pair, which is fine for the limited number of spots a report has.
@@ -124,7 +131,9 @@ public final class StructureSpread {
                 .summaryStatistics());
     }
 
-    private static final class Stopwatch implements ExtendedStructure.Timer {
+    private static final class Tally implements ExtendedStructure.Timer {
+        private final List<Found> found = new ArrayList<>();
+        private final Map<Reason, Integer> rejections = new HashMap<>();
         private long nanos;
         private int attempts;
         private final Map<Step, Long> steps = new LinkedHashMap<>();
@@ -154,8 +163,8 @@ public final class StructureSpread {
             steps.merge(Step.filter(filter), nanos, Long::sum);
         }
 
-        Timing timing(Holder<Structure> structure) {
-            return new Timing(structure, nanos, attempts, Collections.unmodifiableMap(new LinkedHashMap<>(steps)));
+        StructureReport report(Holder<Structure> structure) {
+            return new StructureReport(id(structure), List.copyOf(found), Map.copyOf(rejections), new Timing(nanos, attempts, Collections.unmodifiableMap(steps)));
         }
     }
 
@@ -169,54 +178,82 @@ public final class StructureSpread {
         }
     }
 
-    /// Checks the chunks within `radius` chunks of `center`, nearest first, for the dimension's structure sets that
-    /// `sets` accepts, until `limit` structures generate. Structures that `targets` accepts are reported, the others in those sets can only
+    /// Checks the chunks within `radius` chunks of `center`, nearest first, for each of the dimension's structure sets that
+    /// `sets` accepts, until `limit` structures of the set generate. Structures that `targets` accepts are reported, the others in those sets can only
     /// take their spots. With `locateRejected`, the report also lists where each rejected candidate would
     /// have been. `placement` replaces the sets' placements if given.
     public static Report analyze(
             ServerLevel level, Predicate<Holder<StructureSet>> sets, Predicate<Holder<Structure>> targets,
             ChunkPos center, int radius, int limit, boolean locateRejected, @Nullable StructurePlacement placement) {
+        // Sets don't affect each other. Exclusion zones only look at where another set's placement could generate something.
+        var reports = level.getChunkSource().getGeneratorState().possibleStructureSets().stream()
+                .filter(sets)
+                .map(set -> analyzeSet(level, set, targets, center, radius, limit, locateRejected, placement != null ? placement : set.value().placement()))
+                .sorted(Comparator.comparingInt((SetReport report) -> report.found().size()).reversed().thenComparing(SetReport::id))
+                .toList();
+        var centerBlock = new BlockPos(center.getMiddleBlockX(), 0, center.getMiddleBlockZ());
+        return new Report(
+                reports,
+                reports.stream()
+                        .flatMap(report -> report.found().stream())
+                        .sorted(Comparator.comparingDouble(spot -> horizontalDistance(spot.origin(), centerBlock)))
+                        .toList(),
+                reports.stream()
+                        .flatMap(report -> report.rejectedSpots().stream())
+                        .sorted(Comparator.comparingDouble(spot -> horizontalDistance(spot.position(), centerBlock)))
+                        .toList());
+    }
+
+    private static SetReport analyzeSet(
+            ServerLevel level, Holder<StructureSet> holder, Predicate<Holder<Structure>> targets,
+            ChunkPos center, int radius, int limit, boolean locateRejected, StructurePlacement placement) {
         var state = level.getChunkSource().getGeneratorState();
-        var checked = state.possibleStructureSets().stream().filter(sets).map(Holder::value).toList();
+        var set = holder.value();
+        var tallies = new LinkedHashMap<Holder<Structure>, Tally>();
+        set.structures().forEach(entry -> tallies.put(entry.structure(), new Tally()));
 
         int candidates = 0;
-        var rejections = new HashMap<Reason, Integer>();
         var found = new ArrayList<Found>();
         var rejectedSpots = new ArrayList<RejectedSpot>();
-        var stopwatches = new HashMap<Holder<Structure>, Stopwatch>();
         int reached = radius;
-        var nearest = new StructureCandidates<>(state, checked, set -> placement != null ? placement : set.placement(), center, radius);
+        var nearest = new StructureCandidates<>(state, List.of(placement), Function.identity(), center, radius);
         while (found.size() < limit && nearest.hasNext()) {
-            var candidate = nearest.next();
-            var chunk = candidate.chunk();
-            var set = candidate.source();
+            var chunk = nearest.next().chunk();
             candidates++;
-            switch (tryChunk(level, state, set, targets, chunk, stopwatches)) {
-                case Outcome.Generated generated -> {
-                    found.add(generated.found());
-                    reached = distance(center, chunk);
+            var rejected = new LinkedHashMap<Holder<Structure>, Outcome.Rejected>();
+            boolean generated = false;
+            for (var entry : tryChunk(level, state, set, chunk, tallies).entrySet()) {
+                var structure = entry.getKey();
+                if (!targets.test(structure)) {
+                    continue;
                 }
-                case Outcome.Rejected rejected -> {
-                    rejections.merge(rejected.reason(), 1, Integer::sum);
-                    if (locateRejected) {
-                        var position = rejected.position().orElseGet(() -> surface(level, chunk.getMiddleBlockX(), chunk.getMiddleBlockZ()));
-                        rejectedSpots.add(new RejectedSpot(position, rejected.reason(), isInBiome(level, state, set, targets, chunk, rejected.reason(), position)));
+                var tally = tallies.get(structure);
+                switch (entry.getValue()) {
+                    case Outcome.Generated(Found spot) -> {
+                        tally.found.add(spot);
+                        found.add(spot);
+                        reached = distance(center, chunk);
+                        generated = true;
+                    }
+                    case Outcome.Rejected rejection -> {
+                        tally.rejections.merge(rejection.reason(), 1, Integer::sum);
+                        rejected.put(structure, rejection);
                     }
                 }
+            }
+            if (locateRejected && !generated) {
+                rejectedSpot(level, state, chunk, rejected).ifPresent(rejectedSpots::add);
             }
         }
         boolean limited = found.size() == limit;
 
-        var centerBlock = new BlockPos(center.getMiddleBlockX(), 0, center.getMiddleBlockZ());
-        found.sort(Comparator.comparingDouble(spot -> horizontalDistance(spot.origin(), centerBlock)));
-        rejectedSpots.sort(Comparator.comparingDouble(spot -> horizontalDistance(spot.position(), centerBlock)));
-        var timings = stopwatches.entrySet().stream()
+        var structures = tallies.entrySet().stream()
                 .filter(entry -> targets.test(entry.getKey()))
-                .map(entry -> entry.getValue().timing(entry.getKey()))
-                .sorted(Comparator.comparingLong(Timing::nanos).reversed())
+                .map(entry -> entry.getValue().report(entry.getKey()))
+                .sorted(Comparator.comparingInt((StructureReport report) -> report.found().size()).reversed().thenComparing(StructureReport::id))
                 .toList();
-        return new Report(checked.size(), limited ? reached : radius, limited, candidates, rejections, List.copyOf(found), List.copyOf(rejectedSpots),
-                spacing(found.stream().map(Found::origin).toList()), timings);
+        return new SetReport(holder.unwrapKey().orElseThrow().identifier(), limited ? reached : radius, limited, candidates, structures,
+                List.copyOf(found), List.copyOf(rejectedSpots), spacing(found.stream().map(Found::origin).toList()));
     }
 
     /// The up to `limit` nearest chunks `placement` picks within `radius` chunks of `center`, whatever would generate there.
@@ -239,43 +276,54 @@ public final class StructureSpread {
         return (int) Math.ceil(Math.sqrt(from.distanceSquared(to)));
     }
 
-    /// What the structure set generates in one chunk, decided like vanilla does: the structures are tried
-    /// in a weighted order seeded by the chunk, and the first one that fits wins. If several targets fail,
-    /// the reason comes from the first one that was tried and passed its biome check, since that's the most useful.
-    /// A target skipped by [StructureBuilder#onlyWhenPickedFirst] reports the structure that took the spot.
-    private static Outcome tryChunk(
-            ServerLevel level, ChunkGeneratorStructureState state, StructureSet set, Predicate<Holder<Structure>> targets, ChunkPos chunk,
-            Map<Holder<Structure>, Stopwatch> stopwatches) {
-        Outcome.@Nullable Rejected rejected = null;
+    /// What happens to each of the set's structures in one chunk, decided like vanilla does: the structures are tried
+    /// in a weighted order seeded by the chunk, and the first one that fits wins. The ones after it are rejected as taken,
+    /// and so are those skipped by [StructureBuilder#onlyWhenPickedFirst].
+    private static Map<Holder<Structure>, Outcome> tryChunk(
+            ServerLevel level, ChunkGeneratorStructureState state, StructureSet set, ChunkPos chunk, Map<Holder<Structure>, Tally> tallies) {
+        var outcomes = new LinkedHashMap<Holder<Structure>, Outcome>();
+        Outcome.@Nullable Rejected taken = null;
         for (var selected : StructureSetOrder.of(set, state.getLevelSeed(), chunk)) {
-            var outcome = attempt(level, state, selected.structure(), chunk, stopwatches.computeIfAbsent(selected.structure(), _ -> new Stopwatch()));
-            if (targets.test(selected.structure())) {
-                switch (outcome) {
-                    case Outcome.Generated generated -> {
-                        return generated;
-                    }
-                    case Outcome.Rejected failed -> {
-                        if (rejected == null || rejected.reason().equals(Reason.BIOME) || rejected.reason().equals(Reason.NOT_PICKED_FIRST)) {
-                            rejected = failed;
-                        }
-                    }
-                }
-            } else if (outcome instanceof Outcome.Generated) {
-                return rejected != null && !rejected.reason().equals(Reason.NOT_PICKED_FIRST)
-                        ? rejected
-                        : new Outcome.Rejected(Reason.takenBy(name(selected.structure())));
+            var structure = selected.structure();
+            if (taken != null) {
+                outcomes.putIfAbsent(structure, taken);
+                continue;
+            }
+            var outcome = attempt(level, state, structure, chunk, tallies.get(structure));
+            outcomes.put(structure, outcome);
+            if (outcome instanceof Outcome.Generated) {
+                taken = new Outcome.Rejected(Reason.takenBy(name(structure)));
             }
         }
-        return Objects.requireNonNull(rejected, "the set holds a target");
+        if (taken != null) {
+            var takenSpot = taken;
+            outcomes.replaceAll((_, outcome) -> outcome instanceof Outcome.Rejected(var reason, _) && reason.equals(Reason.NOT_PICKED_FIRST) ? takenSpot : outcome);
+        }
+        return outcomes;
     }
 
-    private static Outcome attempt(ServerLevel level, ChunkGeneratorStructureState state, Holder<Structure> holder, ChunkPos chunk, Stopwatch stopwatch) {
+    /// The most useful of the reasons structures were rejected for at `chunk`, preferring structures whose biome is there and that were tried.
+    private static Optional<RejectedSpot> rejectedSpot(
+            ServerLevel level, ChunkGeneratorStructureState state, ChunkPos chunk, Map<Holder<Structure>, Outcome.Rejected> rejected) {
+        var surface = surface(level, chunk.getMiddleBlockX(), chunk.getMiddleBlockZ());
+        return rejected.entrySet().stream()
+                .map(entry -> {
+                    var structure = entry.getKey();
+                    var reason = entry.getValue().reason();
+                    var position = entry.getValue().position().orElse(surface);
+                    return new RejectedSpot(id(structure), position, reason, isInBiome(level, state, structure, chunk, reason, position));
+                })
+                .min(Comparator.comparing((RejectedSpot spot) -> !spot.inBiome())
+                        .thenComparing(spot -> spot.reason().key().equals(Reason.TAKEN) || spot.reason().equals(Reason.NOT_PICKED_FIRST)));
+    }
+
+    private static Outcome attempt(ServerLevel level, ChunkGeneratorStructureState state, Holder<Structure> holder, ChunkPos chunk, Tally tally) {
         var context = context(level, state, holder.value(), chunk);
         long start = System.nanoTime();
-        var evaluated = evaluate(holder.value(), context, stopwatch);
+        var evaluated = evaluate(holder.value(), context, tally);
         // Jigsaw structures only assemble their pieces when asked, so include that in the time.
         var pieces = evaluated.left().map(Structure.GenerationStub::getPiecesBuilder);
-        stopwatch.attempted(System.nanoTime() - start);
+        tally.attempted(System.nanoTime() - start);
         return evaluated.<Outcome>map(stub -> found(holder, context, stub.position(), pieces.orElseThrow()), rejected -> rejected);
     }
 
@@ -333,16 +381,9 @@ public final class StructureSpread {
     }
 
     private static boolean isInBiome(
-            ServerLevel level, ChunkGeneratorStructureState state, StructureSet set, Predicate<Holder<Structure>> targets,
-            ChunkPos chunk, Reason reason, BlockPos position) {
+            ServerLevel level, ChunkGeneratorStructureState state, Holder<Structure> structure, ChunkPos chunk, Reason reason, BlockPos position) {
         // The library's structures check the biome before their filters.
-        if (reason.key().equals(Reason.FILTER)) {
-            return true;
-        }
-        return set.structures().stream()
-                .map(StructureSet.StructureSelectionEntry::structure)
-                .filter(targets)
-                .anyMatch(structure -> ExtendedStructure.isValidBiome(context(level, state, structure.value(), chunk), position));
+        return reason.key().equals(Reason.FILTER) || ExtendedStructure.isValidBiome(context(level, state, structure.value(), chunk), position);
     }
 
     private static BlockPos surface(ServerLevel level, int x, int z) {
@@ -352,6 +393,10 @@ public final class StructureSpread {
 
     private static String filterName(PlacementFilter filter) {
         return String.valueOf(ASRegistries.PLACEMENT_FILTER_TYPES.getKey(filter.type()));
+    }
+
+    private static Identifier id(Holder<Structure> structure) {
+        return structure.unwrapKey().orElseThrow().identifier();
     }
 
     private static String name(Holder<Structure> structure) {
