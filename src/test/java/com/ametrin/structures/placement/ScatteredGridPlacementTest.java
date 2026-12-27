@@ -74,6 +74,10 @@ class ScatteredGridPlacementTest {
     @Test
     void saltIsDerivedFromTheIdUnlessGiven() {
         assertNotEquals(picks(grid(16).build()), picks(ScatteredGridPlacement.builder().salt("test", "other").spacing(16).build()));
+        assertNotEquals(
+                picks(ScatteredGridPlacement.builder().salt("first", "first").spacing(16).build()),
+                picks(ScatteredGridPlacement.builder().salt("second", "second").spacing(16).build()),
+                "sets named like their mod");
         assertEquals(
                 picks(grid(16).salt(7).build()),
                 picks(ScatteredGridPlacement.builder().salt("test", "other").salt(7).spacing(16).build()),
