@@ -17,6 +17,7 @@ An open source, low-boilerplate, data-driven structure library mod for Minecraft
 ## Documentation
 
 - [Getting started](docs/getting-started.md): from an empty mod to a structure in the world
+- [Templates](docs/templates.md): template links, structure blocks and upgrading templates from older versions
 - [Structures](docs/structures.md): structure sets, placements and modular structures
 - [Jigsaw layouts](docs/jigsaw.md): jigsaw layouts and template pools
 - [Fixtures](docs/fixtures.md): fixtures, presets, conditions and spawner profiles
