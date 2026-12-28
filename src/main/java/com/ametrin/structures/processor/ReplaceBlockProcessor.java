@@ -5,6 +5,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.tags.TagKey;
@@ -16,7 +17,6 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProcessor;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
-import net.neoforged.neoforge.registries.DeferredBlock;
 import org.jspecify.annotations.Nullable;
 
 import java.util.function.Function;
@@ -47,6 +47,10 @@ public class ReplaceBlockProcessor implements StructureProcessor {
         this.chance = chance;
         this.changeTo = changeTo;
         this.preserveState = preserveState;
+    }
+
+    public static Builder replace(Holder<Block> block) {
+        return replace(block.value());
     }
 
     /// Replaces `block` in any state.
@@ -116,7 +120,7 @@ public class ReplaceBlockProcessor implements StructureProcessor {
             return this;
         }
 
-        public Builder with(DeferredBlock<? extends Block> block) {
+        public Builder with(Holder<Block> block) {
             return with(1, block);
         }
 
@@ -129,8 +133,8 @@ public class ReplaceBlockProcessor implements StructureProcessor {
         }
 
         /// Adds one of several replacements, picked by weight.
-        public Builder with(int weight, DeferredBlock<? extends Block> block) {
-            return with(weight, block.get());
+        public Builder with(int weight, Holder<Block> block) {
+            return with(weight, block.value());
         }
 
         /// Adds one of several replacements, picked by weight.
